@@ -12,7 +12,7 @@ Contact::Contact()
     B_ = Eigen::Matrix<double,6,3>::Zero();
     B_ << 1,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0;
     Bo_ << 0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,1;
-    mu_ = 0.5;
+    mu_ = 0.35;
     theta_ = std::atan(mu_);
     z_hat_ = Eigen::Vector3d(0,0,1);
     KDL::Vector fhat1 = KDL::Rot(KDL::Vector( theta_,0,0))*KDL::Vector(0,0,1);

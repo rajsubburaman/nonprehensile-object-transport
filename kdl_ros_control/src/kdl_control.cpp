@@ -24,7 +24,7 @@ Eigen::VectorXd KDLController::sharedCntr(KDL::Frame &_desObjPos,
     KDL::Wrench F_b = obj_->computeID();
 
     double cost;
-    // e.block(3,0,3,1) = tiltingTorque(cost, 2, 1e-2);
+    e.block(3,0,3,1) = tiltingTorque(cost, 2, 1e-2);
 
     std::cout << "F_b ID: " << toEigen(F_b).transpose() << std::endl;
     Eigen::Matrix<double, 6, 1> y = obj_->getMassMatrix()*(spatialRotation(obj_->getFrame().M.Inverse())*toEigen(_desObjAcc) +

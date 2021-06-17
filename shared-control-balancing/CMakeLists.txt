@@ -1,13 +1,14 @@
 cmake_minimum_required(VERSION 2.8.3)
 project(shared-control-balancing)
-
+string(REPLACE ":" ";" CMAKE_PREFIX_PATH "$ENV{CMAKE_PREFIX_PATH}")
+list(APPEND CMAKE_PREFIX_PATH "$ENV{HOME}")
 ## Compile as C++11, supported in ROS Kinetic and newer
 add_compile_options(-std=c++11)
 
 ## Find catkin macros and libraries
 ## if COMPONENTS list like find_package(catkin REQUIRED COMPONENTS xyz)
 ## is used, also find other catkin packages
-find_package(catkin REQUIRED COMPONENTS roscpp rospy std_msgs genmsg eigen_conversions kdl_ros_control)
+find_package(catkin REQUIRED COMPONENTS roscpp rospy std_msgs genmsg eigen_conversions kdl_ros_control kdl_parser)
 find_package(Eigen3 REQUIRED)
 
 ## System dependencies are found with CMake's conventions
@@ -117,6 +118,7 @@ include_directories(
  ${EIGEN3_INCLUDE_DIRS}
  ${catkin_INCLUDE_DIRS}
  ${kdl_ros_control_INCLUDE_DIRS}
+ ${KDL_PARSER_INCLUDE_DIR}
 )
 
 ## Declare a C++ library
@@ -148,9 +150,11 @@ add_dependencies(${PROJECT_NAME}-iiwa_node ${${PROJECT_NAME}_EXPORTED_TARGETS} $
 ## Specify libraries to link a library or executable target against
 target_link_libraries(${PROJECT_NAME}-iiwa_node
   ${catkin_LIBRARIES}
-  orocos-kdl
-  kdl_parser
-  kdl_ros_control
+  #orocos-kdl #this was uncommented don't know why this is included here
+  #kdl_parser
+  ${KDL_PARSER_LIBRARY}
+  #kdl_ros_control  
+  ${KDL_ROS_CTRL_LIBRARY}
 )
 
 #############
