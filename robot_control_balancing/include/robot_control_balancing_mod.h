@@ -1,0 +1,189 @@
+#ifndef _ROBOT_CONTROL_BALANCING_MOD_H
+#define _ROBOT_CONTROL_BALANCING_MOD_H
+
+#include <iostream>
+#include <fstream>
+#include <string>
+#include <Eigen/Dense>
+#include <Eigen/Core>
+#include <Eigen/src/Core/DenseBase.h>
+#include <casadi/casadi.hpp>
+#include "ros/ros.h"
+#include <sstream>
+#include <iostream>
+
+#include "kdl_ros_control/kdl_robot.h"
+#include "kdl_ros_control/kdl_control.h"
+#include "kdl_ros_control/kdl_object.h"
+#include "kdl_ros_control/kdl_planner.h"
+#include "kdl_parser/kdl_parser.hpp"
+#include "kdl_ros_control/utils.h"
+
+/*#include <urdf/model.h>
+#include <rbdl/rbdl_config.h>
+#include <rbdl/rbdl.h>
+#include <rbdl/Model.h>
+#include <rbdl/addons/urdfreader/urdfreader.h>
+#include <rbdl/Joint.h>*/
+#include "std_msgs/String.h"
+#include "std_msgs/Float64.h"
+#include <std_msgs/UInt32.h>
+#include <sensor_msgs/JointState.h>
+#include <std_srvs/Empty.h>
+#include "gazebo_msgs/GetLinkProperties.h"
+#include "gazebo_msgs/SetLinkState.h"
+#include "gazebo_msgs/LinkStates.h"
+#include "gazebo_msgs/SetModelConfiguration.h"
+
+#include <robot_control_balancing/PosCmd.h>
+
+//#include <custom_srvs/InitCtrlFall.h>
+
+//using namespace RigidBodyDynamics;
+using namespace Eigen;
+using namespace casadi;
+
+class robot_control_balancing_mod
+{
+private:
+    // Nodel handle
+    ros::NodeHandle n;
+
+    // Subscribers
+    ros::Subscriber joint_state_sub, object_state_sub;
+
+    // Publishers
+    ros::Publisher joint1_effort_pub, joint2_effort_pub, joint3_effort_pub,
+                   joint4_effort_pub, joint5_effort_pub, joint6_effort_pub,
+                   joint7_effort_pub;
+
+    // Services
+    ros::ServiceClient obj_set_state_srv, des_pose_set_state_srv, obj_get_dyn_srv, 
+                       robot_set_state_srv, resetGazeboSimulation, pauseGazebo, unpauseGazebo;
+    ros::ServiceServer pos_cmd_srv;
+    
+
+
+    // Sensor msgs
+    sensor_msgs::JointState sen_jnt;
+    gazebo_msgs::LinkStates gaz_links;
+
+    //Model rob_mod;
+    KDLRobot rob_mod;
+    KDLObject obj_mod;
+    KDLPlanner traj_plan;
+    KDLController robCtrlr;
+    
+    //KDLPlanner *traj_plan = NULL;
+    //KDLController *robCtrlr = NULL;
+    
+    trajectory_point p;
+    KDL::Frame des_pose;
+    KDL::Twist des_cart_vel, des_cart_acc;
+
+
+    std::string rob_chain[31];
+    double dt,t1,t2;
+    double ini_time, final_time, current_time;
+    double poly_a, poly_b, poly_c;
+    double obj_mass;
+    uint32_t execute_pose;
+    uint32_t pose;
+
+    std::vector<double> jnt_pos, jnt_vel, obj_pos,  obj_vel;
+    
+    Vector3d obj_initial_pos, obj_target_pos;
+    VectorXd Q, Qd, Qdd, Q_comp, Q_ini, delta_q, Ref_pose;
+    VectorXd Q_sense, Qd_sense, IMU_sense, q_final;
+    VectorXd tau, pd_tau;
+    
+    Matrix3d obj_inertia;
+    
+    gazebo_msgs::SetLinkState obj_init_state;
+    gazebo_msgs::SetModelConfiguration robot_init_config;
+    gazebo_msgs::GetLinkProperties obj_dyn_prop;
+
+public:
+
+    robot_control_balancing_mod();
+
+    ~robot_control_balancing_mod();
+
+    void init_Param();
+
+    void init_Subs();
+
+    void init_Pubs();
+
+    void init_Srvs();
+
+    void Init();
+
+    void UpdateSim_timestep();
+    
+    void start_block(const char* block_name);
+
+    void end_block(const char* block_name);
+
+    void Extract_data();
+
+    void jointState_Callback(const sensor_msgs::JointState &msg_Ajnt);
+    
+    void objectState_Callback(const gazebo_msgs::LinkStates & msg);
+    
+    bool PosCmd_Srv(robot_control_balancing::PosCmd::Request &_req,
+                    robot_control_balancing::PosCmd::Request &_resp);
+    
+    //void compute_fTime(VectorXd &q_desired, VectorXd &q_initial);
+
+    //double polynomial_interpolation(double j_value, double time, double t_f );
+
+    void testCasadi();
+
+    void pub_jntVal();
+
+    void createRobot();
+    
+    void get_robModel(KDLRobot &_rob_mod);
+    
+    void createObject();
+    
+    void update_robotModel();
+    
+    bool set_ObjState(const char *_obj_type, VectorXd &_obj_pose, VectorXd &_obj_twist);
+    
+    bool set_robIniConfig(VectorXd &_jointV);
+    
+    bool get_ObjDynProp(double &_obj_mass, Matrix3d &_obj_inertia);
+    
+    void addEndEff(Vector3d &_pos_offset);
+    
+    void set_TargetPos(Vector3d &_rel_tgt_pos);
+    
+    void plan_trajectory(double &_traj_duration,double & _acc_duration, double &_t);
+    
+    void get_desPose_dt(double &_traj_duration, double &_acc_duration, double &_t, double &_init_time_slot);
+    
+    void initialize_controller();
+    
+    void compute_Tau(double &_Kp, double &_Kd, const char *ctrl_type);
+    
+    void jointPD_Tau(double &_Kp, double &_Kd);
+    
+    void pub_Tau(const char *ctrl_mode);
+
+    bool pauseSim();
+    
+    bool unpauseSim();
+    
+    bool pose_check();
+
+    /*bool pose_call(robot-control-balancing::PoseCmd::Request &req,
+                   robot-control-balancing::PoseCmd::Response &resp);
+
+    void cfall_server();*/
+
+    bool robot_state_available, obj_state_available, traj_plan_ready, ROB_MOVE, JOINT_POS;
+
+};
+#endif

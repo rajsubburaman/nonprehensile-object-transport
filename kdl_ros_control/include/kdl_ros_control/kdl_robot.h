@@ -85,6 +85,14 @@ public:
                               KDL::JntArray &q,
                               KDL::JntArray &dq,
                               KDL::JntArray &ddq);
+    
+    void getInvKin(KDL::Frame &_desObjPos,
+                   KDL::Twist &_desObjVel,
+                   KDL::Twist &_desObjAcc,
+                   Eigen::VectorXd &_q_des,
+                   Eigen::VectorXd  &_qd_des,
+                   Eigen::VectorXd  &_qdd_des,
+                   bool &_jpos_fix);
 
 private:
 
@@ -107,6 +115,7 @@ private:
     KDL::JntArray grav_;
     KDL::JntArray q_min_;
     KDL::JntArray q_max_;
+    Eigen::VectorXd q_fix_;
 
     // end-effector
     KDL::Frame f_F_ee_;             // end-effector frame in flange frame

@@ -59,6 +59,25 @@ void Contact::setTwist(const KDL::Twist &value)
     T_ = value;
 }
 
+void Contact::setFCoeff(const double &f_coeff_)
+{
+    mu_ = f_coeff_;
+    theta_ = std::atan(mu_);
+}
+
+void Contact::compFcHat()
+{
+    KDL::Vector fhat1 = KDL::Rot(KDL::Vector( theta_,0,0))*KDL::Vector(0,0,1);
+    KDL::Vector fhat2 = KDL::Rot(KDL::Vector(-theta_,0,0))*KDL::Vector(0,0,1);
+    KDL::Vector fhat3 = KDL::Rot(KDL::Vector(0, theta_,0))*KDL::Vector(0,0,1);
+    KDL::Vector fhat4 = KDL::Rot(KDL::Vector(0,-theta_,0))*KDL::Vector(0,0,1);
+    Fc_hat_.block(0,0,3,1) = toEigen(fhat1);
+    Fc_hat_.block(0,1,3,1) = toEigen(fhat2);
+    Fc_hat_.block(0,2,3,1) = toEigen(fhat3);
+    Fc_hat_.block(0,3,3,1) = toEigen(fhat4);
+}
+
+
 Eigen::Matrix<double, 6, 3> Contact::getBo() const
 {
     return Bo_;
@@ -73,6 +92,8 @@ void KDLObject::addContact(const KDL::Frame &F_bc)
 {
     Contact c;
     c.setFrame(F_bc);
+    c.setFCoeff(mu_);
+    c.compFcHat();
     contacts_.push_back(c);
 
     KDL::Frame F_cb = F_bc.Inverse();
@@ -80,6 +101,8 @@ void KDLObject::addContact(const KDL::Frame &F_bc)
     G_.block(0,(contacts_.size()-1)*3,6,3) = Ad_F_cb.transpose()*c.getB();
     Go_.block(0,(contacts_.size()-1)*3,3,3) = (Ad_F_cb.transpose()*c.getBo()).block(3,0,3,3);
 }
+
+
 
 KDLObject::KDLObject()
 {
@@ -95,6 +118,8 @@ KDLObject::KDLObject(double &m, Eigen::Matrix3d &I, std::vector<KDL::Frame> &c, 
     massMatrix = Eigen::Matrix<double,6,6>::Zero();
     massMatrix.block(0,0,3,3) = m*Eigen::Matrix<double,3,3>::Identity();
     massMatrix.block(3,3,3,3) = I;
+    std::cout<<"object frictionCoeff: "<<mu_<<std::endl;
+    std::cout<<"object frictionAngle: "<<std::atan(mu_)<<std::endl;
 
     G_.setZero();
     for (unsigned int i = 0; i < c.size(); i++)
@@ -103,6 +128,7 @@ KDLObject::KDLObject(double &m, Eigen::Matrix3d &I, std::vector<KDL::Frame> &c, 
     std::cout << "Object created " << std::endl;
     std::cout << "Grasp matrix: " << std::endl;
     std::cout << G_ << std::endl;
+    
     std::cout << "Friction cone matrix: " << std::endl;
     std::cout << getContacts().at(0).getConeVersors() << std::endl;
 }
@@ -257,9 +283,12 @@ void KDLObject::computeContactForces(KDL::Wrench &F_b)
 
     std::vector<KDL::Wrench> c_w;
     c_w.resize(this->getContacts().size());
+    std::cout<<"No. of Contacts: "<<this->getContacts().size()<<std::endl;
     for (unsigned int i = 0; i<getContacts().size(); i++)
+    {
+        
         c_w.at(i) = KDL::Wrench(toKDL(Fc.block(0+3*i,0,3,1)), KDL::Vector(0,0,0));
-
+    }
     this->setContactWrenches(c_w);
 
     //

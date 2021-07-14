@@ -1,0 +1,497 @@
+#include <robot_control_balancing_mod.h>
+
+robot_control_balancing_mod::robot_control_balancing_mod()
+{
+    std::cout<<"robot_control_balancing_mod object instantiated !!!"<<std::endl;
+    
+    obj_initial_pos <<0.0,0.0,0.0;
+    obj_target_pos << 0.0,0.0,0.0;
+    /*traj_plan = new KDLPlanner(2.0, 1.0, obj_initial_pos, obj_target_pos);
+    
+    createRobot();
+    obj_mass = 1.0;
+    obj_inertia = Matrix3d::Identity();
+    std::cout<<"-------------------------- Creating object -----------------------------------------"<<std::endl;
+    createObject();
+    std::cout<<"----------------------------- kdl controller initialization ----------------------------------"<<std::endl;
+    robCtrlr = new KDLController(rob_mod,obj_mod);*/
+    
+    
+    obj_pos.resize(6,0.0);
+    obj_vel.resize(6,0.0);
+    jnt_pos.resize(7,0.0);
+    jnt_vel.resize(7,0.0);
+    
+    pd_tau = VectorXd::Zero(7);
+    tau = VectorXd::Zero(7);
+    q_final = VectorXd::Zero(7);
+    
+    traj_plan_ready = false;
+    ROB_MOVE = true;
+    JOINT_POS = false;
+    testCasadi();
+}
+
+robot_control_balancing_mod::~robot_control_balancing_mod()
+{
+
+}
+
+void robot_control_balancing_mod::Init()
+{
+    init_Param();
+    init_Subs();
+    init_Srvs();
+    init_Pubs();
+}
+
+void robot_control_balancing_mod::UpdateSim_timestep()
+{
+    t2 = ros::Time::now().toSec();
+    dt = t2-t1;
+    t1=t2;   
+}
+
+void robot_control_balancing_mod::start_block(const char* block_name)
+{
+    std::cout<<"/************************************************** "<<block_name<<" ***************************************/"<<std::endl;
+}
+
+void robot_control_balancing_mod::end_block(const char* block_name)
+{
+    std::cout<<"/------------------------------------------------------"<<"End of "<<block_name<<"-----------------------------------------------------/"<<std::endl;
+}
+
+void robot_control_balancing_mod::init_Param()
+{
+    
+}
+
+void robot_control_balancing_mod::init_Subs()
+{
+    joint_state_sub = n.subscribe("/lbr_iiwa/joint_states", 1, &robot_control_balancing_mod::jointState_Callback, this);
+    object_state_sub = n.subscribe("/gazebo/link_states", 1, &robot_control_balancing_mod::objectState_Callback, this);
+}
+
+void robot_control_balancing_mod::init_Pubs()
+{
+    joint1_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa/lbr_iiwa_joint_1_effort_controller/command", 1);
+    joint2_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa/lbr_iiwa_joint_2_effort_controller/command", 1);
+    joint3_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa/lbr_iiwa_joint_3_effort_controller/command", 1);
+    joint4_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa/lbr_iiwa_joint_4_effort_controller/command", 1);
+    joint5_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa/lbr_iiwa_joint_5_effort_controller/command", 1);
+    joint6_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa/lbr_iiwa_joint_6_effort_controller/command", 1);
+    joint7_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa/lbr_iiwa_joint_7_effort_controller/command", 1);
+}
+
+void robot_control_balancing_mod::init_Srvs()
+{
+    // initialization of service clients
+    obj_set_state_srv = n.serviceClient<gazebo_msgs::SetLinkState>("/gazebo/set_link_state");
+    des_pose_set_state_srv = n.serviceClient<gazebo_msgs::SetLinkState>("/gazebo/set_link_state");
+    obj_get_dyn_srv = n.serviceClient<gazebo_msgs::GetLinkProperties>("/gazebo/get_link_properties");
+    robot_set_state_srv = n.serviceClient<gazebo_msgs::SetModelConfiguration>("/gazebo/set_model_configuration");
+    resetGazeboSimulation = n.serviceClient<std_srvs::Empty>("/gazebo/reset_simulation");
+    pauseGazebo = n.serviceClient<std_srvs::Empty>("/gazebo/pause_physics");
+    unpauseGazebo = n.serviceClient<std_srvs::Empty>("/gazebo/unpause_physics");
+    
+    // initialization of service servers
+    pos_cmd_srv = n.advertiseService("PosCmd_Server",&robot_control_balancing_mod::PosCmd_Srv,this);
+}
+
+void robot_control_balancing_mod::Extract_data()
+{
+    // storing obj pos and vel
+    if(obj_state_available)
+    {
+        obj_pos.clear();
+        obj_vel.clear();
+        
+        obj_pos.push_back(gaz_links.pose[1].position.x);
+        obj_pos.push_back(gaz_links.pose[1].position.y);
+        obj_pos.push_back(gaz_links.pose[1].position.z);
+        obj_pos.push_back(gaz_links.pose[1].orientation.x);
+        obj_pos.push_back(gaz_links.pose[1].orientation.y);
+        obj_pos.push_back(gaz_links.pose[1].orientation.z);
+        
+        obj_vel.push_back(gaz_links.twist[1].linear.x);
+        obj_vel.push_back(gaz_links.twist[1].linear.y);
+        obj_vel.push_back(gaz_links.twist[1].linear.z);
+        obj_vel.push_back(gaz_links.twist[1].angular.x);
+        obj_vel.push_back(gaz_links.twist[1].angular.y);
+        obj_vel.push_back(gaz_links.twist[1].angular.z);
+    }
+    
+    // storing joint pos and vel
+    if(robot_state_available)
+    {
+        jnt_pos.clear();
+        jnt_vel.clear();
+        for (int i = 0; i < sen_jnt.position.size(); i++)
+        {
+            jnt_pos.push_back(sen_jnt.position[i]);
+            jnt_vel.push_back(sen_jnt.velocity[i]);
+        }
+    }
+}
+
+void robot_control_balancing_mod::jointState_Callback(const sensor_msgs::JointState &msg_Ajnt)
+{
+    sen_jnt = msg_Ajnt;
+    robot_state_available = true;
+}
+
+void robot_control_balancing_mod::objectState_Callback(const gazebo_msgs::LinkStates &msg_Link)
+{
+    gaz_links = msg_Link;
+    obj_state_available = true;
+}
+
+bool robot_control_balancing_mod::PosCmd_Srv(robot_control_balancing::PosCmd::Request &_req,
+                                             robot_control_balancing::PosCmd::Request &_resp)
+{
+    std::string pos_cmd_type;
+    pos_cmd_type = _req.cmd_type;
+    Vector3d pos_cmdV;
+    pos_cmdV << _req.des_pos[0],_req.des_pos[1],_req.des_pos[2];
+    
+    // Initial object frame
+    KDL::Frame init_cart_pose = obj_mod.getFrame();
+    obj_initial_pos << init_cart_pose.p.x(), init_cart_pose.p.y(), init_cart_pose.p.z(); 
+    std::cout<<"initial pos: "<<obj_initial_pos.transpose()<<std::endl;    
+    
+    if(pos_cmd_type=="rel")
+    {
+        obj_target_pos = obj_initial_pos + pos_cmdV;
+        std::cout<<"modified target (rel): "<<obj_target_pos.transpose()<<std::endl;
+        ROB_MOVE = _req.move_cmd;
+    }
+    else if(pos_cmd_type=="abs")
+    {
+        obj_target_pos = pos_cmdV;
+        std::cout<<"modified target (abs): "<<obj_target_pos.transpose()<<std::endl;
+        ROB_MOVE = _req.move_cmd;
+    }
+    return true;
+}
+
+void robot_control_balancing_mod::testCasadi()
+{
+    auto x=SX::sym("x");
+    auto y=SX::sym("y");
+    SXDict nlp = {{"x", SX::vertcat({x,y})},
+    {"f", sq(1-x)+100*sq(y-sq(x))},
+    {"g", x+y}};
+    Dict solver_options;
+    auto solver = nlpsol("mysolver", "ipopt", nlp, solver_options);
+    DMDict solver_in;
+    solver_in["x0"]=std::vector<double>{0,1};
+    solver_in["lbx"]=std::vector<double>{-10,1.2};
+    solver_in["ubx"]=std::vector<double>{10,2};
+    solver_in["lbg"]=-10;
+    solver_in["ubg"]=10;
+    auto solver_out = solver(solver_in);
+    std::cout<<"Output form Casadi: "<<std::endl;
+    std::cout<<solver_out["x"]<<std::endl;
+}
+
+void robot_control_balancing_mod::createRobot()
+{
+    start_block("createRobot");
+    KDL::Tree robot_tree;
+    std::string robot_desc_string;
+    n.param("robot_description", robot_desc_string, std::string());
+    if (!kdl_parser::treeFromString(robot_desc_string, robot_tree)){
+        ROS_ERROR("Failed to construct kdl tree");
+    }
+    KDLRobot _robot(robot_tree);
+    rob_mod = KDLRobot(robot_tree);
+    //rob_mod = _robot;
+    //rob_mod.update(jnt_pos,jnt_vel);
+    tau = VectorXd::Zero(rob_mod.getNrJnts());
+    //return _robot;
+    end_block("createRobot");
+}
+
+void robot_control_balancing_mod::get_robModel(KDLRobot &_rob_mod)
+{
+    rob_mod = _rob_mod;
+}
+
+void robot_control_balancing_mod::createObject()
+{
+    start_block("createObject");
+    std::cout<<"object mass: "<<obj_mass<<std::endl;
+    std::cout<<"object inertia: "<<obj_inertia<<std::endl;
+    double frictionCoeff = 0.1;// 0.5
+    std::vector<KDL::Frame> contacts(4);
+    contacts.at(0).p = KDL::Vector(-0.02, 0.02,-0.02);
+    contacts.at(1).p = KDL::Vector(0.02, 0.02,-0.02);
+    contacts.at(2).p = KDL::Vector(0.02,-0.02,-0.02);
+    contacts.at(3).p = KDL::Vector(-0.02,-0.02,-0.02);
+    obj_mod = KDLObject(obj_mass, obj_inertia, contacts, frictionCoeff);
+    std::cout << toEigen(obj_mod.getFrame().M) << std::endl;
+    KDL::Wrench Fb(obj_mod.getFrame().M.Inverse()*KDL::Vector(0,0,9.81*obj_mass), KDL::Vector(0,0,0));
+    obj_mod.computeContactForces(Fb);    
+    obj_mod.setFrame(toKDL(obj_pos));    
+    //Add object
+    rob_mod.addObj(obj_mod);
+    end_block("createObject");
+}
+
+void robot_control_balancing_mod::update_robotModel()
+{
+    //start_block("update_robotModel");
+    rob_mod.update(jnt_pos,jnt_vel);
+    //end_block("update_robotModel");
+}
+
+bool robot_control_balancing_mod::set_ObjState(const char *_obj_type, VectorXd &_obj_pose, VectorXd &_obj_twist)
+{
+    std::string obj_type;
+    obj_type = _obj_type;
+    
+    if(obj_type == "transp_obj")
+    {
+        obj_init_state.request.link_state.link_name = "lbr_iiwa::cuboid_link";
+    }
+    else if (obj_type == "transp_tray")
+    {
+        obj_init_state.request.link_state.link_name = "lbr_iiwa::tray_link";
+    }
+    
+    obj_init_state.request.link_state.twist.linear.x = _obj_twist[0];
+    obj_init_state.request.link_state.twist.linear.y = _obj_twist[1];
+    obj_init_state.request.link_state.twist.linear.z = _obj_twist[2];
+    obj_init_state.request.link_state.twist.angular.x = _obj_twist[3];
+    obj_init_state.request.link_state.twist.angular.y = _obj_twist[4];
+    obj_init_state.request.link_state.twist.angular.z = _obj_twist[5];
+    obj_init_state.request.link_state.reference_frame = "world";
+    obj_init_state.request.link_state.pose.position.x = _obj_pose[0]; // 0.564973;
+    obj_init_state.request.link_state.pose.position.y = _obj_pose[1]; // 0.372973
+    obj_init_state.request.link_state.pose.position.z = _obj_pose[2];
+    obj_init_state.request.link_state.pose.orientation.x = _obj_pose[3];
+    obj_init_state.request.link_state.pose.orientation.y = _obj_pose[4];
+    obj_init_state.request.link_state.pose.orientation.z = _obj_pose[5];
+    
+    
+    return obj_set_state_srv.call(obj_init_state);
+}
+
+bool robot_control_balancing_mod::set_robIniConfig(VectorXd &_jointV)
+{
+    //start_block("set_robIniConfig");
+    robot_init_config.request.model_name = "lbr_iiwa";
+    robot_init_config.request.urdf_param_name = "robot_description";
+    robot_init_config.request.joint_names.push_back("lbr_iiwa_joint_1");
+    robot_init_config.request.joint_names.push_back("lbr_iiwa_joint_2");
+    robot_init_config.request.joint_names.push_back("lbr_iiwa_joint_3");
+    robot_init_config.request.joint_names.push_back("lbr_iiwa_joint_4");
+    robot_init_config.request.joint_names.push_back("lbr_iiwa_joint_5");
+    robot_init_config.request.joint_names.push_back("lbr_iiwa_joint_6");
+    robot_init_config.request.joint_names.push_back("lbr_iiwa_joint_7");
+    robot_init_config.request.joint_positions.push_back(_jointV[0]);
+    robot_init_config.request.joint_positions.push_back(_jointV[1]);
+    robot_init_config.request.joint_positions.push_back(_jointV[2]);
+    robot_init_config.request.joint_positions.push_back(_jointV[3]);
+    robot_init_config.request.joint_positions.push_back(_jointV[4]);
+    robot_init_config.request.joint_positions.push_back(_jointV[5]);
+    robot_init_config.request.joint_positions.push_back(_jointV[6]);
+    
+    q_final = _jointV;
+    
+    return robot_set_state_srv.call(robot_init_config);    
+    //end_block("set_robIniConfig");
+}
+
+bool robot_control_balancing_mod::get_ObjDynProp(double &_obj_mass, Matrix3d &_obj_inertia)
+{
+    obj_dyn_prop.request.link_name = "lbr_iiwa::cuboid_link";
+    if(obj_get_dyn_srv.call(obj_dyn_prop))
+    {
+        ROS_INFO("Object dynamic properties retrieved.");
+        _obj_mass = obj_dyn_prop.response.mass;
+        _obj_inertia << obj_dyn_prop.response.ixx,
+                obj_dyn_prop.response.ixy,
+                obj_dyn_prop.response.ixz,
+                obj_dyn_prop.response.ixy,
+                obj_dyn_prop.response.iyy,
+                obj_dyn_prop.response.iyz,
+                obj_dyn_prop.response.ixz,
+                obj_dyn_prop.response.iyz,
+                obj_dyn_prop.response.izz;
+        std::cout << "Object mass: " << _obj_mass << std::endl;
+        std::cout << "Object inertia: " << std::endl << _obj_inertia << std::endl;
+        obj_mass = _obj_mass;
+        obj_inertia = _obj_inertia;
+        return 1;
+    }
+    else
+    {
+        ROS_INFO("Failed to get object dynamic properties.");
+        return 0;
+    }
+}
+
+void robot_control_balancing_mod::addEndEff(Vector3d &_pos_offset)
+{
+    KDL::Frame f_T_ee = KDL::Frame::Identity();
+    for(unsigned int i=0; i<_pos_offset.size(); i++)
+        f_T_ee.p[i] = _pos_offset[i]; // plate height
+    rob_mod.addEE(f_T_ee);
+    KDL::Frame ee_Frame = rob_mod.getEEFrame();
+    std::cout<<"EndEffector frame: "<<ee_Frame.p.x()<<" "<<ee_Frame.p.y()<<" "<<ee_Frame.p.z()<<std::endl;
+}
+
+void robot_control_balancing_mod::set_TargetPos(Vector3d &_rel_tgt_pos)
+{
+    start_block("set_TargetPos");
+    // Initial object frame
+    KDL::Frame init_cart_pose = obj_mod.getFrame();
+    obj_initial_pos << init_cart_pose.p.x(), init_cart_pose.p.y(), init_cart_pose.p.z(); 
+    std::cout<<"initial pos: "<<obj_initial_pos.transpose()<<std::endl;
+    //Eigen::Vector3d init_position(init_cart_pose.p.data);
+
+    // Final object frame
+    obj_target_pos << init_cart_pose.p.x()+_rel_tgt_pos(0), init_cart_pose.p.y()+_rel_tgt_pos(1), init_cart_pose.p.z()+_rel_tgt_pos(2);
+    std::cout<<"target pos: "<<obj_target_pos.transpose()<<std::endl;
+    end_block("set_TargetPos");
+}
+
+void robot_control_balancing_mod::plan_trajectory(double &_traj_duration,double & _acc_duration, double &_t)
+{
+    start_block("plan_trajectory");
+    traj_plan = KDLPlanner(_traj_duration, _acc_duration, obj_initial_pos, obj_target_pos);
+    p = traj_plan.compute_trajectory(_t);
+    traj_plan_ready = true;
+    end_block("plan_trajectory");
+}
+
+void robot_control_balancing_mod::get_desPose_dt(double &_traj_duration, double &_acc_duration, double &_t, double &_init_time_slot)
+{
+    start_block("get_desPose_dt");
+    std::cout<<"t :"<<_t<<std::endl;
+    des_pose = KDL::Frame::Identity();
+    des_cart_vel = KDL::Twist::Zero(); des_cart_acc = KDL::Twist::Zero();
+    if (_t < _init_time_slot) // wait a second
+    {
+       p = traj_plan.compute_trajectory(0.0);
+    }
+    else if(_t >= _init_time_slot && _t <= _traj_duration + _init_time_slot)
+    {
+        std::cout<<"generates trajectory"<<std::endl;
+       p = traj_plan.compute_trajectory(_t-_init_time_slot);
+       des_cart_vel = KDL::Twist(KDL::Vector(p.vel[0], p.vel[1], p.vel[2]),KDL::Vector::Zero());
+       des_cart_acc = KDL::Twist(KDL::Vector(p.acc[0], p.acc[1], p.acc[2]),KDL::Vector::Zero());
+    }
+    else if((_t >_traj_duration) && (_t<2*_traj_duration))
+    {
+       ROS_INFO_STREAM_ONCE("trajectory terminated");
+       //traj_plan_ready = false;
+       //ROB_MOVE = false;
+    }
+    else
+    {
+      std::cout<<"stops robot motion !!!"<<std::endl;
+     traj_plan_ready = false;
+     ROB_MOVE = false;
+    }
+
+    des_pose.p = KDL::Vector(p.pos[0],p.pos[1],p.pos[2]);
+    
+    std::cout<<"des pos: "<<p.pos.transpose()<<std::endl;
+    std::cout<<"des vel: "<<p.vel.transpose()<<std::endl;
+    std::cout<<"des acc: "<<p.acc.transpose()<<std::endl;
+    
+    // Store the joint position for pd_tau computation
+    for (unsigned int j=0; j<jnt_pos.size(); j++)
+    {
+        q_final[j] = jnt_pos[j];
+    }
+    end_block("get_desPose_dt");
+}
+
+void robot_control_balancing_mod::initialize_controller()
+{
+    robCtrlr = KDLController(rob_mod, obj_mod);        
+}
+
+void robot_control_balancing_mod::compute_Tau(double &_Kp, double &_Kd, const char *ctrl_type)
+{
+    start_block("compute_Tau");
+    
+    std::string controller_type;
+    controller_type = ctrl_type;
+    if(controller_type=="SHARED_CNTRL")
+        tau = robCtrlr.sharedCntr(des_pose, des_cart_vel, des_cart_acc, _Kp, _Kd);
+    else if(controller_type=="INVD_CNTRL")
+        tau = robCtrlr.idCntr(des_pose, des_cart_vel, des_cart_acc, _Kp, _Kd,JOINT_POS);
+    else
+        std::cout<<"No valid controller selected !!!"<<std::endl;
+    
+    end_block("compute_Tau");
+}
+
+void robot_control_balancing_mod::jointPD_Tau(double &_Kp, double &_Kd)
+{
+    for(unsigned int i=0; i<jnt_pos.size(); i++)
+    {
+     pd_tau[i] = _Kp*(q_final[i]-jnt_pos[i]) + _Kd*(0-jnt_vel[i]);
+    }
+}
+
+void robot_control_balancing_mod::pub_Tau(const char *ctrl_mode)
+{
+    std_msgs::Float64 tau1_msg, tau2_msg, tau3_msg, tau4_msg, tau5_msg, tau6_msg, tau7_msg;   
+    
+    std::string tau_mode;
+    tau_mode = ctrl_mode;
+    
+    // Set torques
+    if(tau_mode=="track")
+    {
+        tau1_msg.data = tau[0];
+        tau2_msg.data = tau[1];
+        tau3_msg.data = tau[2];
+        tau4_msg.data = tau[3];
+        tau5_msg.data = tau[4];
+        tau6_msg.data = tau[5];
+        tau7_msg.data = tau[6];
+    }
+    else if(tau_mode=="hold")
+    {
+        tau1_msg.data = tau[0] + pd_tau[0];
+        tau2_msg.data = tau[1] + pd_tau[1];
+        tau3_msg.data = tau[2] + pd_tau[2];
+        tau4_msg.data = tau[3] + pd_tau[3];
+        tau5_msg.data = tau[4] + pd_tau[4];
+        tau6_msg.data = tau[5] + pd_tau[5];
+        tau7_msg.data = tau[6] + pd_tau[6];
+    }
+
+    // Publish
+    joint1_effort_pub.publish(tau1_msg);
+    joint2_effort_pub.publish(tau2_msg);
+    joint3_effort_pub.publish(tau3_msg);
+    joint4_effort_pub.publish(tau4_msg);
+    joint5_effort_pub.publish(tau5_msg);
+    joint6_effort_pub.publish(tau6_msg);
+    joint7_effort_pub.publish(tau7_msg);
+    
+     //std::cout<<"published tau: "<<tau.transpose()<<std::endl;
+}
+
+bool robot_control_balancing_mod::pauseSim()
+{
+    std_srvs::Empty pauseSrv;
+    
+    return pauseGazebo.call(pauseSrv);
+}
+
+bool robot_control_balancing_mod::unpauseSim()
+{
+    std_srvs::Empty unpauseSrv;
+    
+    return unpauseGazebo.call(unpauseSrv);
+}
+

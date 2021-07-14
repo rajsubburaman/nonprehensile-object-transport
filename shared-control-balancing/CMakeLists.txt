@@ -118,6 +118,7 @@ include_directories(
  ${EIGEN3_INCLUDE_DIRS}
  ${catkin_INCLUDE_DIRS}
  ${kdl_ros_control_INCLUDE_DIRS}
+ #${KDL_ROS_CTRL_INCLUDE_DIR}
  ${KDL_PARSER_INCLUDE_DIR}
 )
 

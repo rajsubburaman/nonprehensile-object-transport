@@ -1,5 +1,11 @@
 #include "kdl_ros_control/kdl_planner.h"
 
+KDLPlanner::KDLPlanner()
+{
+
+    
+}
+
 KDLPlanner::KDLPlanner(double _maxVel, double _maxAcc)
 {
     velpref_ = new KDL::VelocityProfile_Trap(_maxVel,_maxAcc);

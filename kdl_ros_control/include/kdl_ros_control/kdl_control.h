@@ -10,22 +10,24 @@ class KDLController
 {
 
 public:
-
+    
+    KDLController();
+    
     KDLController(KDLRobot &_robot, KDLObject &_obj);
 
-    Eigen::VectorXd idCntr(KDL::JntArray &_qd,
-                           KDL::JntArray &_dqd,
-                           KDL::JntArray &_ddqd,
-                           double _Kp,
-                           double _Kd);
-
     Eigen::VectorXd idCntr(KDL::Frame &_desPos,
+                           KDL::Twist &_desVel,
+                           KDL::Twist &_desAcc,
+                           double &_Kp,
+                           double &_Kd, bool &_jnt_pos_fix);
+
+    /*Eigen::VectorXd idCntr(KDL::Frame &_desPos,
                            KDL::Twist &_desVel,
                            KDL::Twist &_desAcc,
                            double _Kpp,
                            double _Kpo,
                            double _Kdp,
-                           double _Kdo);
+                           double _Kdo);*/
 
     Eigen::VectorXd sharedCntr(KDL::Frame &_desObjPos,
                            KDL::Twist &_desObjVel,

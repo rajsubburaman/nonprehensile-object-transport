@@ -25,7 +25,7 @@ class KDLPlanner
 {
 
 public:
-
+    KDLPlanner();
     KDLPlanner(double _maxVel, double _maxAcc);
     void CreateTrajectoryFromFrames(std::vector<KDL::Frame> &_frames,
                                     double _radius, double _eqRadius);

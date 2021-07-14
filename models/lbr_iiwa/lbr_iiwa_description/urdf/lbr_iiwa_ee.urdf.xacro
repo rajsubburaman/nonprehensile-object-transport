@@ -15,6 +15,7 @@
 
   <xacro:include filename="$(find planar_end_eff)/urdf/planar_end_eff.urdf.xacro"/>
   <xacro:include filename="$(find cuboid)/urdf/cuboid.urdf.xacro"/>
+  <!--xacro:include filename="$(find tray)/urdf/tray.urdf.xacro"/-->
 
   <!-- Fix to world just for testing -->
   <link name="world"/>
@@ -36,11 +37,19 @@
   <xacro:planar_end_eff name="planar_end_eff" parent_link="lbr_iiwa_link_7">
     <origin xyz="0 0 ${iiwa_flange_height}" rpy="0.0 0.0 0.0"/>
   </xacro:planar_end_eff>
+  
+  <!--xacro:planar_end_eff name="planar_end_eff" parent_link="lbr_iiwa_link_7">
+    <origin xyz="0.0 0.0 0.0" rpy="0.0 0.0 0.0"/>
+  </xacro:planar_end_eff-->
 
   <!-- object -->
   <xacro:cuboid name = "cuboid">
     <origin xyz="0.0 -0.0 0.0" rpy="0.0 0.0 0.0"/>
     <!--origin xyz="0.564973 -0.372973 0.52" rpy="0.0 0.0 0.0"/-->
   </xacro:cuboid>
+  
+  <!--xacro:tray name = "tray">
+    <origin xyz="0.0 0.0 0.0" rpy="0.0 0.0 0.0"/>
+  </xacro:tray-->
 
 </robot>

@@ -28,6 +28,12 @@ xmlns:xacro="http://www.ros.org/wiki/xacro">
   </xacro:macro>
 
   <xacro:macro name="planar_end_eff" params="parent_link name *origin">
+    <!--joint name="${name}_floating_base_joint" type="floating">
+       <xacro:insert_block name="origin"/>
+       <child link="${name}_link" />
+       <parent link="world"/>
+    </joint-->
+    
     <joint name="${name}_fixed_base_joint" type="fixed">
        <xacro:insert_block name="origin"/>
        <child link="${name}_link" />

@@ -43,6 +43,8 @@ KDLRobot::KDLRobot(KDL::Tree &robot_tree)
     q_max_.data.resize(n_);
     q_min_.data << -2.96,-2.09,-2.96,-2.09,-2.96,-2.09,-2.96; //-2*M_PI,-2*M_PI;//
     q_max_.data <<  2.96,2.09,2.96,2.09,2.96,2.09,2.96; //2*M_PI, 2*M_PI;
+    
+    q_fix_ = Eigen::VectorXd::Zero(n_,1);
 }
 
 void KDLRobot::update(std::vector<double> _jnt_values, std::vector<double> _jnt_vel)
@@ -54,12 +56,12 @@ void KDLRobot::update(std::vector<double> _jnt_values, std::vector<double> _jnt_
     KDL::FrameVel s_Fv_f;
     KDL::JntArrayVel jntVel(jntArray_,jntVel_);
     KDL::Twist s_J_dot_q_dot_f;
-
     // joints space
     updateJnts(_jnt_values, _jnt_vel);
     dynParam_->JntToMass(jntArray_, jsim_);
     dynParam_->JntToCoriolis(jntArray_, jntVel_, coriol_);
     dynParam_->JntToGravity(jntArray_, grav_);
+        
 
     // robot flange
     fkVelSol_->JntToCart(jntVel, s_Fv_f);
@@ -77,6 +79,7 @@ void KDLRobot::update(std::vector<double> _jnt_values, std::vector<double> _jnt_
     KDL::changeBase(s_J_ee_, s_F_ee_.M.Inverse(), b_J_ee_);
     KDL::changeBase(s_J_dot_ee_, s_F_ee_.M.Inverse(), b_J_dot_ee_);
     s_V_ee_ = s_T_f.RefPoint(s_p_f_ee);
+    
 
     // object
     obj_->setFrame(s_F_ee_*ee_F_obj_);
@@ -339,4 +342,29 @@ KDL::Jacobian KDLRobot::getObjJacDot() const
 KDL::Jacobian KDLRobot::getObjBodyJacDot() const
 {
     return b_J_dot_obj_;
+}
+
+void KDLRobot::getInvKin(KDL::Frame &_desObjPos,
+                         KDL::Twist &_desObjVel,
+                         KDL::Twist &_desObjAcc,
+                         Eigen::VectorXd &_q_des,
+                         Eigen::VectorXd  &_qd_des,
+                         Eigen::VectorXd  &_qdd_des, bool &_jpos_fix)
+{
+    KDL::Jacobian Jobj = getObjJac();
+    KDL::Jacobian Jobj_dot = getObjJacDot();
+    
+    double dt = 0.002;
+    
+    _qd_des = rightPseudoInverse(Jobj.data)*toEigen(_desObjVel);
+    _qdd_des = rightPseudoInverse(Jobj.data)*(toEigen(_desObjAcc)-(Jobj_dot.data*_qd_des));
+    if(!_jpos_fix)
+        _q_des = getJntValues() + dt*(Eigen::Matrix<double,7,7>::Identity())*_qd_des;        
+    else
+        _q_des = q_fix_ + dt*(Eigen::Matrix<double,7,7>::Identity())*_qd_des; 
+    q_fix_ = _q_des;
+    
+    std::cout<<"_q_des: "<<_q_des.transpose()<<std::endl;
+    std::cout<<"_qd_des: "<<_qd_des.transpose()<<std::endl;
+    std::cout<<"_qdd_des: "<<_qdd_des.transpose()<<std::endl;
 }

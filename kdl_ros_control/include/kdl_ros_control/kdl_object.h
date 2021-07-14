@@ -23,6 +23,8 @@ public:
     void setFrame(const KDL::Frame &value);
     void setWrench(const KDL::Wrench &value);
     void setTwist(const KDL::Twist &value);
+    void setFCoeff(const double &f_coeff_);
+    void compFcHat();
 
 
 private:
