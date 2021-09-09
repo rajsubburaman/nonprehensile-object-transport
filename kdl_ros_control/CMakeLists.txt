@@ -9,6 +9,7 @@ add_compile_options(-std=c++11)
 ## is used, also find other catkin packages
 find_package(catkin REQUIRED COMPONENTS roscpp rospy std_msgs genmsg eigen_conversions)
 find_package(Eigen3 REQUIRED)
+find_package(CASADI REQUIRED)
 ## find_package(orocos_kdl REQUIRED)
 LINK_DIRECTORIES("lib/")
 
@@ -117,6 +118,7 @@ catkin_package(
 include_directories(
  include
  ${EIGEN3_INCLUDE_DIRS}
+ ${CASADI_INCLUDE_DIR}
  ${catkin_INCLUDE_DIRS}
  ## ${orocos_kdl_INCLUDE_DIRS}
 )
@@ -152,10 +154,12 @@ add_executable(kdl_object_test src/kdl_object_test.cpp
 
 target_link_libraries(${PROJECT_NAME}
    ${catkin_LIBRARIES}
+   ${CASADI_LIBRARY}
 )
 
 target_link_libraries(kdl_object_test
    ${catkin_LIBRARIES}
+   ${CASADI_LIBRARY}
 )
 
 

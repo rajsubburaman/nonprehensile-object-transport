@@ -17,8 +17,9 @@ Eigen::VectorXd KDLController::sharedCntr(KDL::Frame &_desObjPos,
                                           double &Kp,
                                           double &Kd)
 {
-    // std::cout << "_desObjVelRot: " << _desObjVel.rot << std::endl << "_desObjVel: " << _desObjVel.vel << std::endl;
-    // std::cout << "_desObjAccRot: " << _desObjAcc.rot << std::endl << "_desObjAcc: " << _desObjAcc.vel << std::endl;
+    std::cout << "desObjPos: "<< _desObjPos.p << std::endl;
+    std::cout << "_desObjVelRot: " << _desObjVel.rot << std::endl << "_desObjVel: " << _desObjVel.vel << std::endl;
+    std::cout << "_desObjAccRot: " << _desObjAcc.rot << std::endl << "_desObjAcc: " << _desObjAcc.vel << std::endl;
 
     // compute errors in inertial frame
     Eigen::Matrix<double, 6, 1> e, edot;
@@ -28,7 +29,7 @@ Eigen::VectorXd KDLController::sharedCntr(KDL::Frame &_desObjPos,
     // compute object wrench in body frame
     KDL::Wrench F_b = obj_->computeID();
 
-    double cost;
+    double cost = 1.0;
     e.block(3,0,3,1) = tiltingTorque(cost, 2, 1e-2);
     std::cout<<"e: "<<e.transpose()<<std::endl;
     std::cout<<"edot: "<<edot.transpose()<<std::endl;
@@ -40,7 +41,8 @@ Eigen::VectorXd KDLController::sharedCntr(KDL::Frame &_desObjPos,
     F_b = F_b + toKDLWrench(y);
     std::cout << "F_b ID + y: " << toEigen(F_b).transpose() << std::endl;
 
-    obj_->computeContactForces(F_b);
+    //obj_->computeContactForces(F_b);
+    obj_->computeContactForces_casadi(F_b);
     KDL::Twist Vbdot = obj_->computeFD(F_b);
     std::cout << "Vbdot: " << toEigen(Vbdot).transpose() << std::endl;
 
@@ -60,15 +62,16 @@ Eigen::VectorXd KDLController::sharedCntr(KDL::Frame &_desObjPos,
         - Jbdot.data*robot_->getJntVelocities())
         - (Eigen::Matrix<double,7,7>::Identity() - weightedPseudoInverse(robot_->getJsim(), Jb.data)*Jb.data)*robot_->getJntVelocities();
     // std::cout << "Jb.data: " << Jb.data << std::endl;
-    // std::cout << "u: " << u.transpose() << std::endl;
-       std::cout << "getJntVelocities: " << robot_->getJntVelocities().transpose() << std::endl;
+    //std::cout << "u: " << u.transpose() << std::endl;
+    //std::cout << "getJntVelocities: " << robot_->getJntVelocities().transpose() << std::endl;
     // compute tau
     std::vector<Eigen::Matrix<double,3,7>> Jci = robot_->getContactsBodyJac();
     Eigen::Matrix<double,12,7> Jc = toEigen(Jci);
     Eigen::Matrix<double,12,1> Fc;
     for (unsigned int i = 0; i < robot_->getContacts().size(); i++)
         Fc.block(i*3,0,3,1) = toEigen(robot_->getContacts().at(i).getWrench().force);
-
+    //std::cout<<"Jsim: "<<robot_->getJsim().row(0)<<std::endl;
+    //std::cout<<"Nonlinear forces: "<< (robot_->getCoriolis() + robot_->getGravity()).transpose()<<std::endl;
     return robot_->getJsim() * u /*- Jc.transpose()*Fc*/ + Jb.data.transpose()*toEigen(F_b)
             + robot_->getCoriolis() + robot_->getGravity();
 }
@@ -99,19 +102,28 @@ Eigen::VectorXd  KDLController::gradientFcAngles(const Eigen::VectorXd &a, const
     dh_da.resize(3*obj_->getContacts().size());
     double theta = obj_->getContacts().at(0).getTheta();
     double t2 = theta*theta;
+    double scale_ctrl = (theta/0.5)*0.5;
+    double t0 = -5.5;
+    double t1 = 25;
     for (unsigned int i = 0; i< a.size(); i++)
     {
         h += ((theta*theta)*-4.0)/(lambda*(a(i)+theta)*(a(i)-theta));
         dh_da(i,0) = (a(i)*t2*1.0/pow(t2-a(i)*a(i),2.0)*8.0)/lambda;
         //dh_da(i,0) = -std::pow(2*theta, 2)*2*a(i)/(lambda*((a(i)+theta)*(a(i)-theta)));
+        //dh_da(i,0) = (1/(1+exp(-1*(t0 + t1*(a(i)/theta)))))*15;
+        if(dh_da(i,0) >= 15.0)
+            dh_da(i,0) = 15.0;
+        else if(dh_da(i,0) <=-15.0)
+            dh_da(i,0) = -15.0;
     }
-    return dh_da;
+    return dh_da*scale_ctrl;
 }
 
 Eigen::VectorXd KDLController::tiltingTorque(double &cost, const double &lambda, const double &K)
 {
     Eigen::VectorXd A = computeFcAngles();
     std::cout << "ANGLES: " << A.transpose() << std::endl;
+    std::cout << "dh_da: "<< gradientFcAngles(A, lambda, cost).transpose()<<std::endl;
     return -K*obj_->getGraspMatrixOri()*gradientFcAngles(A, lambda, cost);
 }
 
@@ -145,6 +157,8 @@ Eigen::VectorXd KDLController::idCntr(KDL::Frame &_desPos,
     Eigen::VectorXd invDyn_tau;
     invDyn_tau = Eigen::VectorXd::Zero(robot_->getNrJnts(),1);
     invDyn_tau = (robot_->getJsim()*qdd_des + robot_->getCoriolis() + robot_->getGravity()) + (_Kd*de + _Kp*e);
+    std::cout<<"inv dyn tau (no pd): "<< (robot_->getJsim()*qdd_des + robot_->getCoriolis() + robot_->getGravity());
+    std::cout<<"only grav tau: "<<robot_->getGravity();
     std::cout<<"inverse dyn tau: "<<invDyn_tau.transpose()<<std::endl;
     return invDyn_tau;        
 }

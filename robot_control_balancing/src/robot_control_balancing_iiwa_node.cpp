@@ -225,7 +225,8 @@ int main(int argc, char **argv)
     robotCtrlBalMod->get_ObjDynProp(obj_mass,obj_inertia);
     //std_srvs::Empty pauseSrv;
 
-
+    KDL::Vector fhat1 = KDL::Rot(KDL::Vector(std::atan(0.35),0,0))*KDL::Vector(0,0,1);
+    std::cout<<"kdl vector: "<<fhat1<<std::endl;
     // Wait for robot and object state
     // unpauseGazebo.call(pauseSrv);
    
@@ -292,7 +293,7 @@ int main(int argc, char **argv)
     robotCtrlBalMod->set_TargetPos(rel_target_pos);
 
     // Plan trajectory
-    double traj_duration = 1.25, acc_duration = 0.675, t = 0.0, init_time_slot = 0.0;
+    double traj_duration = 1.5, acc_duration = 0.75, t = 0.0, init_time_slot = 0.0;
     //robotCtrlBalMod->plan_trajectory(traj_duration,acc_duration,t);
 
     //momentumEstimator est(5.0, robot.getNrJnts());
@@ -341,10 +342,11 @@ int main(int argc, char **argv)
             //if((ros::Time::now()-begin).toSec() < 2*traj_duration + init_time_slot)
             if(robotCtrlBalMod->ROB_MOVE)
             {
+                robotCtrlBalMod->UpdateSim_timestep();
                 // Update robot
                 robotCtrlBalMod->Extract_data();
                 robotCtrlBalMod->update_robotModel();
-                
+                robotCtrlBalMod->pub_obj_state();
                 // Update time
                 //t = (ros::Time::now()-begin).toSec();
                 
@@ -354,21 +356,22 @@ int main(int argc, char **argv)
                     begin = ros::Time::now();
                     t = (ros::Time::now()-begin).toSec();
                     // Plan trajectory
-                    robotCtrlBalMod->plan_trajectory(traj_duration,acc_duration,t);
+                    //robotCtrlBalMod->plan_trajectory(traj_duration,acc_duration,t);
+                    robotCtrlBalMod->plan_quintic_traj(traj_duration);
                 }
                 
                 t = (ros::Time::now()-begin).toSec();
                 // Extract desired pose
-                robotCtrlBalMod->get_desPose_dt(traj_duration,acc_duration,t,init_time_slot);
-                
+                //robotCtrlBalMod->get_desPose_dt(traj_duration,acc_duration,t,init_time_slot);
+                robotCtrlBalMod->get_desPose_quintic_dt(traj_duration,t);
                 #if USE_SHARED_CNTR
-                //tau = controller_.sharedCntr(des_pose, des_cart_vel, des_cart_acc, Kp, Kd);
                 robotCtrlBalMod->compute_Tau(Kp,Kd,"SHARED_CNTRL");
                 #endif //USE_SHARED_CNTR
                 
                 #if USE_JNT_ID
                 double Kp = 50;
                 double Kd = sqrt(Kp);
+                std::cout<<"Using classical inverse dynamics control !!!"<<std::endl;
                 // Cartesian space inverse dynamics control
                 if(t==0)
                     robotCtrlBalMod->JOINT_POS = false;

@@ -5,7 +5,9 @@
 #include "kdl/jacobian.hpp"
 #include "kdl_ros_control/alglib/ap.h"
 #include "Eigen/Dense"
+#include "casadi/casadi.hpp"
 #include <iostream>
+
 
 class momentumEstimator
 {
@@ -298,5 +300,50 @@ inline Eigen::MatrixXd matrixOrthonormalization(Eigen::MatrixXd R){
 
    return R;
 }
+
+inline double valueSign(double &_val)
+{
+    //std::cout<< "_val: "<<_val<<std::endl;
+    double sign = 1.0;
+    if (_val<0.0)
+        sign = -1.0;
+    else
+        sign = 1.0;
+    //std::cout <<"sign: "<< sign<<std::endl;
+    return sign;
+}
+
+inline casadi::SX eigen_to_sx(Eigen::MatrixXd &_mat)
+{
+    casadi::SX sx_mat = casadi::SX::zeros(_mat.rows(), _mat.cols());
+    for(unsigned int i=0; i<_mat.rows(); i++)
+    {
+        for(unsigned int j=0; j<_mat.cols(); j++)
+        {
+            sx_mat(i, j) = _mat(i, j);
+        }
+    }
+    return sx_mat;
+}
+
+inline casadi::SX eigen_to_sx(Eigen::VectorXd &_vec)
+{
+    casadi::SX sx_vec = casadi::SX::zeros(_vec.size(), 1);
+    for(unsigned int j=0; j<_vec.size(); j++)
+    {
+        sx_vec(j,0) = _vec(j);
+    }
+    return sx_vec;
+}
+
+// inline Eigen::MatrixXd dm_to_eigen(std::vector<double> &_X, unsigned int &_size)
+// {
+//     Eigen::Matrix<double,34,1> eigX;
+//     for(unsigned int k=0; k<_size; k++)
+//     {
+//         eigX(k) = _X[k];
+//     }
+//     return eigX;
+// }
 
 #endif

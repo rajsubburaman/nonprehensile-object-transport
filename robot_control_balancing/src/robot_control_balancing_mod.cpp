@@ -50,6 +50,7 @@ void robot_control_balancing_mod::UpdateSim_timestep()
     t2 = ros::Time::now().toSec();
     dt = t2-t1;
     t1=t2;   
+    std::cout<<"dt: "<<dt<<std::endl;
 }
 
 void robot_control_balancing_mod::start_block(const char* block_name)
@@ -82,6 +83,7 @@ void robot_control_balancing_mod::init_Pubs()
     joint5_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa/lbr_iiwa_joint_5_effort_controller/command", 1);
     joint6_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa/lbr_iiwa_joint_6_effort_controller/command", 1);
     joint7_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa/lbr_iiwa_joint_7_effort_controller/command", 1);
+    obj_state_pub = n.advertise<robot_control_balancing::ObjState>("/cuboid/obj_state", 1);
 }
 
 void robot_control_balancing_mod::init_Srvs()
@@ -123,15 +125,24 @@ void robot_control_balancing_mod::Extract_data()
     }
     
     // storing joint pos and vel
+    
     if(robot_state_available)
     {
+        Eigen::Matrix<double,7,1> jVel_eig;
         jnt_pos.clear();
         jnt_vel.clear();
         for (int i = 0; i < sen_jnt.position.size(); i++)
         {
             jnt_pos.push_back(sen_jnt.position[i]);
             jnt_vel.push_back(sen_jnt.velocity[i]);
+            jVel_eig(i) = sen_jnt.velocity[i];
         }
+        //std::cout<<"Max jVel: "<< jVel_eig.maxCoeff()<<std::endl;
+        //std::cout<<"Min jVel: "<< jVel_eig.minCoeff()<<std::endl;
+        /*if((jVel_eig.maxCoeff() >=3.5) || (jVel_eig.minCoeff() <=-3.5))
+        {
+            std::cout<<"Joint Velocity limit exceeded !!!"<<std::endl;
+        }*/
     }
 }
 
@@ -223,7 +234,7 @@ void robot_control_balancing_mod::createObject()
     start_block("createObject");
     std::cout<<"object mass: "<<obj_mass<<std::endl;
     std::cout<<"object inertia: "<<obj_inertia<<std::endl;
-    double frictionCoeff = 0.1;// 0.5
+    double frictionCoeff = 0.35;// 0.5
     std::vector<KDL::Frame> contacts(4);
     contacts.at(0).p = KDL::Vector(-0.02, 0.02,-0.02);
     contacts.at(1).p = KDL::Vector(0.02, 0.02,-0.02);
@@ -390,7 +401,7 @@ void robot_control_balancing_mod::get_desPose_dt(double &_traj_duration, double 
        //traj_plan_ready = false;
        //ROB_MOVE = false;
     }
-    else
+    else if(_t > 2*_traj_duration && s_linVel_norm<0.002 && s_angVel_norm<0.002)
     {
       std::cout<<"stops robot motion !!!"<<std::endl;
      traj_plan_ready = false;
@@ -411,6 +422,72 @@ void robot_control_balancing_mod::get_desPose_dt(double &_traj_duration, double 
     end_block("get_desPose_dt");
 }
 
+void robot_control_balancing_mod::plan_quintic_traj(double &_traj_duration)
+{
+    start_block("plan_quintic_traj");
+    
+    std::vector<double> t_vec = {0.0, _traj_duration};
+    std::vector<Eigen::Vector3d> posV = {obj_initial_pos, obj_target_pos};
+    Eigen::Vector3d zeroV(0.0,0.0,0.0);
+    std::vector<Eigen::Vector3d> velV = {zeroV, zeroV};
+    std::vector<Eigen::Vector3d> accV = {zeroV, zeroV};
+    
+    des_pose = KDL::Frame::Identity();
+    
+    unsigned int n_traj = t_vec.size() - 1;
+    for(unsigned int j=0; j<n_traj; j++)
+    {
+        velV[j] = (posV[j+1] - posV[j])/3.0; 
+    }
+    quintic_traj = QuinticPlanner();
+    quintic_traj.init_quintic_traj_gen(t_vec,posV,velV,accV);
+    traj_plan_ready = true;
+    end_block("plan_quintic_traj");
+}
+
+void robot_control_balancing_mod::get_desPose_quintic_dt(double &_traj_duration, double& _t)
+{
+    std::cout<<"t :"<<_t<<std::endl;
+    Eigen::Vector3d pos_dt(0.0,0.0,0.0), vel_dt(0.0,0.0,0.0), acc_dt(0.0,0.0,0.0);
+    
+    des_cart_vel = KDL::Twist::Zero(); des_cart_acc = KDL::Twist::Zero();
+    
+    if(_t <= _traj_duration)
+    {
+        quintic_traj.interp_quintic_traj(_t,pos_dt,vel_dt,acc_dt);
+        des_pose.p = toKDL(pos_dt);
+        des_cart_vel = KDL::Twist(toKDL(vel_dt),KDL::Vector::Zero());
+        des_cart_acc = KDL::Twist(toKDL(acc_dt),KDL::Vector::Zero());
+        
+        std::cout<<"des pos: "<<pos_dt.transpose()<<std::endl;
+        std::cout<<"des vel: "<<vel_dt.transpose()<<std::endl;
+        std::cout<<"des acc: "<<acc_dt.transpose()<<std::endl;
+        
+    }
+    else if((_t > _traj_duration) && (_t < 2*_traj_duration))
+    {
+        ROS_INFO_STREAM_ONCE("trajectory terminated");
+    }
+    else if(_t > 2*_traj_duration && s_linVel_norm<0.002 && s_angVel_norm<0.002)
+    {
+        std::cout<<"stops robot motion !!!"<<std::endl;
+        traj_plan_ready = false;
+        ROB_MOVE = false;
+    }
+    
+    // Store the joint position for pd_tau computation
+    for (unsigned int j=0; j<jnt_pos.size(); j++)
+    {
+        q_final[j] = jnt_pos[j];
+    }
+    
+    std::cout<<"Max jVel: "<<*max_element(jnt_vel.begin(), jnt_vel.end())<<std::endl;
+    std::cout<<"Min jVel: "<<*min_element(jnt_vel.begin(), jnt_vel.end())<<std::endl;
+    
+}
+
+
+
 void robot_control_balancing_mod::initialize_controller()
 {
     robCtrlr = KDLController(rob_mod, obj_mod);        
@@ -423,9 +500,17 @@ void robot_control_balancing_mod::compute_Tau(double &_Kp, double &_Kd, const ch
     std::string controller_type;
     controller_type = ctrl_type;
     if(controller_type=="SHARED_CNTRL")
+    {    
+        std::cout<<"Using shared control !!!"<<std::endl;
         tau = robCtrlr.sharedCntr(des_pose, des_cart_vel, des_cart_acc, _Kp, _Kd);
+        std::cout<<"tau (shared): "<<tau.transpose()<<std::endl; 
+        
+    }
     else if(controller_type=="INVD_CNTRL")
+    {
+        std::cout<<"Using inverse dynamics control !!!"<<std::endl;
         tau = robCtrlr.idCntr(des_pose, des_cart_vel, des_cart_acc, _Kp, _Kd,JOINT_POS);
+    }
     else
         std::cout<<"No valid controller selected !!!"<<std::endl;
     
@@ -479,6 +564,55 @@ void robot_control_balancing_mod::pub_Tau(const char *ctrl_mode)
     joint7_effort_pub.publish(tau7_msg);
     
      //std::cout<<"published tau: "<<tau.transpose()<<std::endl;
+}
+
+void robot_control_balancing_mod::pub_obj_state()
+{
+    start_block("pub_obj_state");
+    
+    KDL::Frame objF = obj_mod.getFrame();
+    KDL::Rotation objR = objF.M;
+    double r = 0.0, p = 0.0, y = 0.0;
+    objR.GetRPY(r,p,y);
+    
+    KDL::Twist objTwist_s = obj_mod.getSpatialVelocity();
+    Eigen::Matrix<double, 6, 1> obj_velV; 
+    obj_velV = toEigen(objTwist_s);
+    s_linVel_norm = obj_velV.head(3).norm();
+    s_angVel_norm = obj_velV.tail(3).norm();
+    std::cout<<"linVel_norm: "<<s_linVel_norm<<std::endl;
+    std::cout<<"angVel_norm: "<<s_angVel_norm<<std::endl;
+    for(unsigned int k=0; k<6; k++)
+        obj_state_msg.twist[k] = obj_velV(k);
+    
+    std::vector<KDL::Wrench> objW = obj_mod.getContactsWrenches();
+    
+    Vector3d obj_pos;
+    obj_pos << objF.p.x(), objF.p.y(), objF.p.z(); 
+    //std::cout<<"obj pos: "<< obj_pos.transpose()<<std::endl;
+    //std::cout<<"obj ort: "<< r<<", "<<p<<", "<<y<<std::endl;
+    
+    for(unsigned int j=0; j<3; j++)
+    {
+        obj_state_msg.pose[j] = obj_pos[j];
+    }
+    obj_state_msg.pose[3] = r; obj_state_msg.pose[4] = p; obj_state_msg.pose[5] = y; 
+    
+    
+    obj_state_msg.n_con = objW.size();
+    Vector3d conW(0.0, 0.0, 0.0);
+    obj_state_msg.con_force.clear();
+    for(unsigned int ii=0; ii<objW.size(); ii++)
+    {
+        conW = toEigen(objW[ii]).block(0,0,3,1);
+        for(unsigned int k=0; k<3; k++)
+        {
+            obj_state_msg.con_force.push_back(conW(k));
+        }
+    }
+    
+    obj_state_pub.publish(obj_state_msg);
+    end_block("pub_obj_state");
 }
 
 bool robot_control_balancing_mod::pauseSim()

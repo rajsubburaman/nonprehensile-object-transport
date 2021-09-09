@@ -1,0 +1,34 @@
+# Searches for CASADI includes and library files.
+#
+# Sets the variables
+#   CASADI_FOUND
+#   CASADI_INCLUDE_DIR
+#   CASADI_LIBRARY
+
+
+SET (CASADI_FOUND FALSE)
+
+
+FIND_PATH (CASADI_INCLUDE_DIR casadi/casadi.hpp	
+	HINTS
+	/usr/local/include
+	/usr/include
+	)
+	
+FIND_LIBRARY (CASADI_LIBRARY NAMES casadi
+		PATHS		
+		/usr/local/lib
+		/usr/lib	
+		)
+		
+IF (NOT CASADI_LIBRARY)
+	MESSAGE (ERROR "Could not find CASADI")
+ENDIF (NOT CASADI_LIBRARY)
+
+IF (CASADI_INCLUDE_DIR AND CASADI_LIBRARY)
+	SET (CASADI_FOUND TRUE)
+ENDIF (CASADI_INCLUDE_DIR AND CASADI_LIBRARY)
+
+IF (CASADI_FOUND)
+	MESSAGE(STATUS "Found CASADI : ${CASADI_LIBRARY}")
+ENDIF (CASADI_FOUND)

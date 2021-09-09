@@ -6,8 +6,8 @@
 
     <gazebo reference="${name}_link">
       <material>Gazebo/DarkGrey</material>
-      <mu1>0.3</mu1>
-      <mu2>0.3</mu2>
+      <mu1>0.35</mu1>
+      <mu2>0.35</mu2>
       <kp value="1e6" />
   	  <kd value="1e3" />
     </gazebo>

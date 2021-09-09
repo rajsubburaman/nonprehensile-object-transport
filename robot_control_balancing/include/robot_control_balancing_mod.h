@@ -36,8 +36,9 @@
 #include "gazebo_msgs/SetModelConfiguration.h"
 
 #include <robot_control_balancing/PosCmd.h>
+#include <robot_control_balancing/ObjState.h>
 
-//#include <custom_srvs/InitCtrlFall.h>
+
 
 //using namespace RigidBodyDynamics;
 using namespace Eigen;
@@ -55,7 +56,7 @@ private:
     // Publishers
     ros::Publisher joint1_effort_pub, joint2_effort_pub, joint3_effort_pub,
                    joint4_effort_pub, joint5_effort_pub, joint6_effort_pub,
-                   joint7_effort_pub;
+                   joint7_effort_pub, obj_state_pub;
 
     // Services
     ros::ServiceClient obj_set_state_srv, des_pose_set_state_srv, obj_get_dyn_srv, 
@@ -67,12 +68,15 @@ private:
     // Sensor msgs
     sensor_msgs::JointState sen_jnt;
     gazebo_msgs::LinkStates gaz_links;
+    robot_control_balancing::ObjState obj_state_msg;
+    
 
     //Model rob_mod;
     KDLRobot rob_mod;
     KDLObject obj_mod;
     KDLPlanner traj_plan;
     KDLController robCtrlr;
+    QuinticPlanner quintic_traj;
     
     //KDLPlanner *traj_plan = NULL;
     //KDLController *robCtrlr = NULL;
@@ -86,7 +90,7 @@ private:
     double dt,t1,t2;
     double ini_time, final_time, current_time;
     double poly_a, poly_b, poly_c;
-    double obj_mass;
+    double obj_mass, s_linVel_norm, s_angVel_norm;
     uint32_t execute_pose;
     uint32_t pose;
 
@@ -164,6 +168,10 @@ public:
     
     void get_desPose_dt(double &_traj_duration, double &_acc_duration, double &_t, double &_init_time_slot);
     
+    void plan_quintic_traj(double &_traj_duration);
+    
+    void get_desPose_quintic_dt(double &_traj_duration, double &_t);
+    
     void initialize_controller();
     
     void compute_Tau(double &_Kp, double &_Kd, const char *ctrl_type);
@@ -171,6 +179,8 @@ public:
     void jointPD_Tau(double &_Kp, double &_Kd);
     
     void pub_Tau(const char *ctrl_mode);
+    
+    void pub_obj_state();
 
     bool pauseSim();
     

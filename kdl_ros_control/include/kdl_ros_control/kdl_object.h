@@ -5,6 +5,8 @@
 #include "kdl/frames.hpp"
 #include "kdl/jacobian.hpp"
 #include "kdl_ros_control/alglib/optimization.h"
+#include "casadi/casadi.hpp"
+#include <cmath>
 
 class Contact
 {
@@ -69,9 +71,12 @@ public:
 
     void addContact(const KDL::Frame &F_bc);
     void computeContactForces(KDL::Wrench &F_b);
+    void computeContactForces_casadi(KDL::Wrench &_F_b);
     void computeContactVelocities(KDL::Twist &V_b);
     void computeC();
     void computeN();
+    casadi::SX get_friction_angle_mat(casadi::SX _fc);
+    Eigen::Matrix<double,4,1>get_friction_angle_matE(Eigen::Matrix<double,12,1> &_fc);
     KDL::Wrench computeID();
     KDL::Twist computeFD(const KDL::Wrench &Fb) const;
 

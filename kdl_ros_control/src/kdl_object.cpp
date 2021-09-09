@@ -3,6 +3,7 @@
 #include "kdl_ros_control/utils.h"
 
 using namespace alglib;
+using namespace casadi;
 
 Contact::Contact()
 {
@@ -97,6 +98,11 @@ void KDLObject::addContact(const KDL::Frame &F_bc)
     contacts_.push_back(c);
 
     KDL::Frame F_cb = F_bc.Inverse();
+    //std::cout<<"F_bc (rotM): "<< toEigen(F_bc.M) << std::endl;
+    std::cout<<"F_bc (p): "<< toEigen(F_bc.p).transpose() << std::endl;
+    //std::cout<<"F_cb (rotM): "<< toEigen(F_cb.M) << std::endl;
+    std::cout<<"F_cb (p): "<< toEigen(F_cb.p).transpose() << std::endl;
+    
     Eigen::Matrix<double,6,6> Ad_F_cb = adjoint(toEigen(F_cb.p), toEigen(F_cb.M));
     G_.block(0,(contacts_.size()-1)*3,6,3) = Ad_F_cb.transpose()*c.getB();
     Go_.block(0,(contacts_.size()-1)*3,3,3) = (Ad_F_cb.transpose()*c.getBo()).block(3,0,3,3);
@@ -128,6 +134,8 @@ KDLObject::KDLObject(double &m, Eigen::Matrix3d &I, std::vector<KDL::Frame> &c, 
     std::cout << "Object created " << std::endl;
     std::cout << "Grasp matrix: " << std::endl;
     std::cout << G_ << std::endl;
+    std::cout << "Grasp orientation matrix: "<< std::endl;
+    std::cout << Go_ << std::endl;
     
     std::cout << "Friction cone matrix: " << std::endl;
     std::cout << getContacts().at(0).getConeVersors() << std::endl;
@@ -156,7 +164,6 @@ void KDLObject::computeContactForces(KDL::Wrench &F_b)
     //     f(x) = 0.5*(-2*x0^2-2*x1^2)
     // and pass diag(-2,-2) as quadratic term - NOT diag(-1,-1)!
     //
-
     int decisionVariablesNr = 34, linearConstraintsNr = 34;
     real_2d_array H, A; // cost, linear constraints
     real_1d_array x0, s, bndl, bndu; // starting point, scale, lower, upper bound
@@ -181,7 +188,8 @@ void KDLObject::computeContactForces(KDL::Wrench &F_b)
     A_eigen.block(15,30,3,4) = contacts_.at(0).getConeVersors();
     A_eigen.block(18,18,16,16) = Eigen::Matrix<double,16,16>::Identity();
     A_eigen.block(0,34,6,1) = toEigen(F_b);
-
+    std::cout<<"cone vectors: "<< contacts_.at(0).getConeVersors()<<std::endl;
+    //std::cout<<"C: "<< A_eigen.block(6,18,12,16)<<std::endl;
     for (unsigned int i = 0; i < A_eigen.rows(); i++ ){
         if (i < 18)
             At(i) = 0.0; // equality constraints
@@ -213,10 +221,10 @@ void KDLObject::computeContactForces(KDL::Wrench &F_b)
     bndu(4) = 0;
     bndl(5) = 0; //Fb*b - Fbb
     bndu(5) = 0;
-    bndl(8) = 0.0; //Fc1z
-    bndl(11) = 0.0; //Fc2z
-    bndl(14) = 0.0; //Fc3z
-    bndl(17) = 0.0; //Fc4z
+    bndl(8) = 0.15; //Fc1z
+    bndl(11) = 0.15; //Fc2z
+    bndl(14) = 0.15; //Fc3z
+    bndl(17) = 0.15; //Fc4z
 
     // cost function
     Eigen::Matrix<double,34,34> H_eigen = 1*Eigen::Matrix<double,34,34>::Identity();
@@ -271,12 +279,24 @@ void KDLObject::computeContactForces(KDL::Wrench &F_b)
     std::cout << "tilde Fb: " << x_eigen.block(0,0,6,1).transpose() << std::endl;
     Eigen::Matrix<double,6,1> F = -(x_eigen.block(0,0,6,1) - toEigen(F_b));
     std::cout << "Fb star: " << toEigen(F_b).transpose() << std::endl;
+    std::cout << "Fc (G_inv_Fb_star): "<<std::endl;
+    std::cout << (pseudoinverse(G_)*toEigen(F_b)).transpose() << std::endl;
+    //std::cout << "Fb(before): " << F.transpose() << std::endl;
+    /*Eigen::MatrixXd Fb_eig = toEigen(F_b);
+    for (unsigned int i=3 ;i<6; i++)
+    {
+        double dummyV = std::abs(F(i, 0));
+       F(i,0) = valueSign(Fb_eig(i,0))*dummyV;
+    }*/
     std::cout << "Fb: " << F.transpose() << std::endl;
     F_b = toKDLWrench(F);
     Eigen::Matrix<double,12,1> Fc = x_eigen.block(6,0,12,1);
     std::cout << "Fc:" << std::endl;
     std::cout << Fc.transpose() << std::endl;
-    std::cout << "Fb: " << G_*Fc << std::endl;
+    std::cout << "Fc (G_inv_Fb): "<<std::endl;
+    std::cout << (pseudoinverse(G_)*F).transpose() << std::endl;
+    
+    //std::cout << "Fb: " << G_*Fc << std::endl;
     Eigen::Matrix<double,16,1> lambda = x_eigen.block(18,0,16,1);
     std::cout << "lambda:" << std::endl;
     std::cout << lambda.transpose() << std::endl;
@@ -351,6 +371,215 @@ void KDLObject::computeContactForces(KDL::Wrench &F_b)
 //    printf("%d\n", int(rep.terminationtype)); // EXPECTED: -4
 }
 
+void KDLObject::computeContactForces_casadi(KDL::Wrench &_F_b)
+{
+    int N = 34;
+    SX cost_func = 0;
+    Eigen::MatrixXd Gmat;
+    Gmat = G_;
+    
+    // Grasp matrix
+    SX G = eigen_to_sx(Gmat);
+    
+    // Contact cone matrix
+    Eigen::MatrixXd Cvecs;
+    Cvecs = contacts_.at(0).getConeVersors();
+    SX C = SX::zeros(12, 16);
+    SX cvec_sx = eigen_to_sx(Cvecs);
+    int sR, eR, sC, eC;
+    for (unsigned int j=0; j<contacts_.size(); j++)
+    {
+        sR = j*3; eR = (j+1)*3;
+        sC = j*4; eC = (j+1)*4;
+        C(Slice(sR,eR),Slice(sC,eC)) = cvec_sx;
+    }
+    
+    Eigen::MatrixXd F_temp;
+    F_temp = toEigen(_F_b);
+    SX Fb_star = eigen_to_sx(F_temp);
+    
+    // decision variables
+    auto x = SX::sym("x", N);
+    
+    // Variable bounds
+    std::vector<double> lbx, ubx;
+    
+    // Constraints
+    std::vector<SX> g;
+    
+    // Constraint bounds
+    std::vector<double> lbg, ubg;
+    
+    // Function
+    auto w_mat = SX::eye(6);
+    //auto fc_w_mat = SX::eye(4);
+    
+    Eigen::VectorXd weightV;
+    weightV.setZero(6);
+    weightV << 2000.0, 2000.0, 2000.0, 2000.0, 2000.0, 2000.0;
+    
+    w_mat = w_mat * eigen_to_sx(weightV);
+    //fc_w_mat = fc_w_mat*200;
+    //SX Fang_mat = get_friction_angle_mat(x(Slice(6,18)));
+    SX Fb_tilda = Fb_star - x(Slice(0,6));
+    cost_func = mtimes(mtimes(Fb_tilda.T(),w_mat),Fb_tilda) + 
+                mtimes(x(Slice(6,18)).T(),x(Slice(6,18)));  
+                //mtimes(mtimes(Fang_mat.T(),fc_w_mat),Fang_mat);// + 
+                //mtimes(x(Slice(18,34)).T(),x(Slice(18,34)));
+    
+    // Constraints            
+    g.push_back(mtimes(G, x(Slice(6,18))) - x(Slice(0,6)));
+    g.push_back(x(Slice(6,18)) - mtimes(C, x(Slice(18,34))));
+    //g.push_back(get_friction_angle_mat(x(Slice(6,18))));
+    g.push_back(Fb_star - x(Slice(0,6)));
+    //SX unitV = SX::ones(1,4);
+    //g.push_back(mtimes(unitV,x(Slice(8,18,3))) - 0.98);
+
+    for(unsigned int k=0; k<N; k++)
+    {
+        if(k<18)
+        {
+            if(k<6)
+            {    
+                lbx.push_back(-inf);
+                ubx.push_back(inf);
+            }
+            else
+            {
+                lbx.push_back(-100);
+                ubx.push_back(100);
+            }
+            lbg.push_back(0);
+            ubg.push_back(0);
+        }
+        else
+        {
+            lbx.push_back(0);
+            ubx.push_back(inf);
+        }
+    }
+   
+    lbx[8] = 0; lbx[11] = 0; lbx[14] = 0; lbx[17] = 0;
+    
+    for(unsigned int k=0; k<6; k++)
+    {
+        if(k<2)
+        {
+            lbg.push_back(-inf);
+            ubg.push_back(inf);
+        }
+        else
+        {
+            lbg.push_back(0);
+            ubg.push_back(0);
+        }
+    }
+    //lbg.push_back(0); ubg.push_back(inf);
+    // Formulate QP
+    SXDict qp = {{"x", x}, {"f", cost_func}, {"g", vertcat(g)}};
+    
+    // Solver specific options
+    Dict solver_options;
+    solver_options["sparse"] = true;
+    //solver_options["schur"] = schur;
+    solver_options["print_time"] = false;
+    solver_options["printLevel"] = "low";
+    //solver_options["error_on_fail"] = false;
+    
+    // Create solver instance
+    Function solver = qpsol("solver", "qpoases", qp, solver_options);
+    
+    DMDict arg = {{"lbx", lbx},
+                  {"ubx", ubx},
+                  {"lbg", lbg},
+                  {"ubg", ubg}};
+    DMDict res = solver(arg);
+    DM x_opt = res["x"];
+    double f_opt(res["f"]);
+    std::vector<double>X_opt(res["x"]);
+    std::cout << "f_opt = " << f_opt << std::endl;
+    std::cout << "x_opt: " << x_opt << std::endl;
+    //auto Xsize = x_opt.size();
+    //std::cout<<"size of x_opt: "<< Xsize.first<<std::endl;
+    //unsigned int nE = Xsize.first;
+    Eigen::Matrix<double, 34, 1>x_eigen;
+    for(int k=0; k<34; k++)
+    {
+        x_eigen(k) = X_opt[k];
+    }
+    Eigen::Matrix<double,6,1> F = x_eigen.block(0,0,6,1);
+    //Eigen::Matrix<double,12,1>fc = x_eigen.block(6,0,12,1);
+    //std::cout<<"Friction angles: "<<get_friction_angle_matE(fc).transpose()<<std::endl;
+    std::cout << "Fb: " << F.transpose() << std::endl;
+    std::cout << "Fb_star: "<< F_temp.transpose()<<std::endl;
+    _F_b = toKDLWrench(F);
+    Eigen::Matrix<double,12,1> Fc = x_eigen.block(6,0,12,1);
+    std::cout << "Fc:" << std::endl;
+    std::cout << Fc.transpose() << std::endl;
+    std::cout << "Fc (G_inv_Fb): "<<std::endl;
+    std::cout << (pseudoinverse(G_)*F_temp).transpose() << std::endl;
+    
+    //std::cout << "Fb: " << G_*Fc << std::endl;
+    Eigen::Matrix<double,16,1> lambda = x_eigen.block(18,0,16,1);
+    std::cout << "lambda:" << std::endl;
+    std::cout << lambda.transpose() << std::endl;
+
+    std::vector<KDL::Wrench> c_w;
+    c_w.resize(this->getContacts().size());
+    std::cout<<"No. of Contacts: "<<this->getContacts().size()<<std::endl;
+    for (unsigned int i = 0; i<getContacts().size(); i++)
+    {
+        
+        c_w.at(i) = KDL::Wrench(toKDL(Fc.block(0+3*i,0,3,1)), KDL::Vector(0,0,0));
+    }
+    this->setContactWrenches(c_w);
+    
+    
+}
+
+casadi::SX KDLObject::get_friction_angle_mat(casadi::SX _fc)
+{
+    auto Fang_mat = SX::zeros(4,1);
+    auto z_hat = SX::zeros(3,1);
+    z_hat(2) = 1; 
+    for(int k=0; k<4; k++)
+    {
+        int sI = k*3;
+        int eI = (k*3)+3;
+        auto norm_fc =  _fc(Slice(sI,eI))/(SX::norm_1(_fc(Slice(sI,eI))));
+        Fang_mat(k) = acos(SX::dot(z_hat,norm_fc));
+        
+        double angle = double(Fang_mat(k));
+        //std::cout<<"_fc: "<<k<<" "<<_fc(Slice(sI,eI))<<std::endl;
+        if(isnan(angle))
+        {
+            std::cout<<"Value is nan"<<std::endl;
+            Fang_mat(k) = 0.7854;
+        }
+        
+        
+    }
+    return Fang_mat;
+}
+
+Eigen::Matrix<double,4,1> KDLObject::get_friction_angle_matE(Eigen::Matrix<double,12,1> &_fc)
+{
+    Eigen::Matrix<double,4,1>Fang_mat;
+    Eigen::Vector3d z_hat(0,0,1);
+    Eigen::Vector3d norm_fc(0,0,0);
+    Eigen::Vector3d fc_i(0,0,0);
+    unsigned int sI, eI;
+    for(unsigned int k=0; k<4; k++)
+    {
+        sI = k*3;
+        eI = (k*3) + 3;
+        fc_i = _fc.block(sI,0,3,1);
+        norm_fc = fc_i/fc_i.norm();
+        Fang_mat(k) = std::acos(z_hat.dot(norm_fc));
+    }
+    return Fang_mat;
+}
+
 KDL::Wrench KDLObject::computeID()
 {
     KDL::Wrench Fb;
@@ -368,7 +597,8 @@ void KDLObject::computeC()
     KDL::Twist t = getBodyVelocity();
     Eigen::Vector3d v = toEigen((t.vel));
     Eigen::Vector3d omega = toEigen((t.rot));
-
+    std::cout<<"b_V_obj: "<< v.transpose()<<std::endl;
+    std::cout<<"b_omega_obj: "<< omega.transpose()<<std::endl;
     C_ << omega.cross(mass_*v), omega.cross(I_*omega);
 }
 
@@ -381,6 +611,8 @@ void KDLObject::computeN()
 KDL::Twist KDLObject::computeFD(const KDL::Wrench &Fb) const
 {
     Eigen::Matrix<double,6,1> Vbdot = getMassMatrix().inverse()*(-C_ + N_ + toEigen(Fb));
+    std::cout<<"C: "<<C_.transpose()<<std::endl;
+    std::cout<<"N: "<<N_.transpose()<<std::endl;
     return toKDLTwist(Vbdot);
 }
 

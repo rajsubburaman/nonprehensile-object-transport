@@ -103,7 +103,10 @@ void KDLRobot::update(std::vector<double> _jnt_values, std::vector<double> _jnt_
         Eigen::Matrix<double,3,7> J_ci = obj_->getContacts().at(0).getB().transpose()*J.data;
         b_J_c_.at(i) = J_ci;
     }
-
+    Eigen::Vector3d obj_rpy;
+    obj_->getFrame().M.GetRPY(obj_rpy(0), obj_rpy(1), obj_rpy(2));
+    std::cout<<"obj orientation: "<< obj_rpy.transpose()<<std::endl;
+    //std::cout <<"obj frame: "<<obj_->getFrame()<<std::endl;
     //    std::cout << "s_F_f: " << std::endl << s_Fv_f.GetFrame() << std::endl;
     //    std::cout << "s_F_ee: " << std::endl << s_F_ee_ << std::endl;
     //    std::cout << "s_F_obj: " << std::endl << obj_->getFrame() << std::endl;
@@ -306,7 +309,8 @@ void KDLRobot::addObj(KDLObject &_obj)
 {
     obj_= &_obj;
     ee_F_obj_ = s_F_ee_.Inverse()*obj_->getFrame();
-
+    std::cout << "s_F_ee: "<< std::endl << s_F_ee_ << std::endl;   
+    std::cout << "s_F_ee inverse: "<< std::endl << s_F_ee_.Inverse() << std::endl;
     std::cout << "s_T_obj: " << std::endl << obj_->getFrame() << std::endl;
     std::cout << "ee_T_obj: " << std::endl << ee_F_obj_ << std::endl;
 
