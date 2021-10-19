@@ -17,8 +17,11 @@
 #include <iostream>
 #include <iterator>
 #include <map>
+#include <kdl_ros_control/utils.h>
 
-struct trajectory_point{
+typedef Eigen::Matrix<double,4,1> Vector4d;
+struct trajectory_point
+{
   Eigen::Vector3d pos = Eigen::Vector3d::Zero();
   Eigen::Vector3d vel = Eigen::Vector3d::Zero();
   Eigen::Vector3d acc = Eigen::Vector3d::Zero();
@@ -31,7 +34,32 @@ struct quintic_traj_struct
  std::vector<Eigen::Matrix<double, 6, 1>> lsol_Pz;
  
  std::map<std::string, Eigen::Matrix<double,6,1>>lsol_map;
+ std::vector<Eigen::Vector3d> posV;
+ std::vector<Eigen::Vector3d> velV;
+ std::vector<Eigen::Vector3d> accV;
  std::vector<double> time_vec;
+};
+
+// struct tilt_traj_struct
+// {
+//     std::vector<Eigen::Matrix3d> knot;
+//     std::vector<double> t_vec;
+// };
+
+struct ort_knot_limits
+{
+  Eigen::Vector3d w_i, w_f, al_i, al_f;  
+};
+
+struct ort_interp_struct
+{
+    double t_i, t_f, t_hat_i;
+    Eigen::Vector4d qf, qd_f, qdd_f;
+    Eigen::Vector4d q_ini, qbar_k_p1;
+    Eigen::Vector3d w_k_p1, wd_k_p1;
+    Eigen::Vector3d w_i, w_f, al_i, al_f;
+    Eigen::Vector4d q_k_p1, qd_k_p1, qdd_k_p1;
+    Eigen::Matrix<double, 6, 4> p_k;    
 };
 
 class QuinticPlanner
@@ -45,13 +73,48 @@ public:
                                std::vector<Eigen::Vector3d> &_posV, 
                                std::vector<Eigen::Vector3d> &_velV, 
                                std::vector<Eigen::Vector3d> &_accV);
-    void interp_quintic_traj(double &_dt, Eigen::Vector3d &_pos, Eigen::Vector3d &_vel, Eigen::Vector3d &_acc);
+    void interp_quintic_traj(double &_dt, 
+                             Eigen::Vector3d &_pos, 
+                             Eigen::Vector3d &_vel, 
+                             Eigen::Vector3d &_acc);
+    void quintic_traj_est(double &_dt, double &_t_end);
+    void get_acc_limits(std::vector<Eigen::Vector3d> &_acc_limits,
+                        std::vector<Eigen::Vector3d> &_time_limits);
     
 private:
     quintic_traj_struct *q_traj;
-    
-    
+    std::vector<Eigen::Vector3d> acc_limits;
+    std::vector<Eigen::Vector3d> time_acc_limits;    
 };
+
+class QuatQuinticPlan
+{
+public:
+    QuatQuinticPlan();
+    ~QuatQuinticPlan();
+    void create_quat_plan_struct(unsigned int &_n_traj);
+    void quat_plan_init(double &_h, std::vector<Vector4d> &_q_vec, 
+                        std::vector<double> &_tvec, 
+                        std::vector<Eigen::Vector3d> &_wC, std::vector<Eigen::Vector3d>&_alC);
+    void quat_plan_interp(double &_t_k, double &_t_k_p1, unsigned int &_k,
+                          Vector4d &_qbar_k_p1, Eigen::Vector3d &_w_k_p1, 
+                          Eigen::Vector3d &_wd_k_p1, const char* _method);
+    void compute_qf_derivatives(double &_Nd_f, double &_Ndd_f);
+    void compute_pk(double &_t_k, const char* _method);
+    void compute_Ndd_k(double &_t_k);
+    void compute_coeffs(Vector4d &_q_i, Vector4d &_qd_i, Vector4d &_qdd_i, 
+                        Vector4d &_qd_f, Vector4d &_qdd_f, double &_T_k);
+    void compute_q_derivatives(double &_t_inst, double &_t_i, Vector4d &_q_k_p1, 
+                               Vector4d &_qd_k_p1, Vector4d &_qdd_k_p1);
+    void compute_w_derivatives(Vector4d &_q, Vector4d &_qd, Vector4d &_qdd);
+//     void gen_quat_traj();
+private:
+    double Nd, Ndd, h;
+    unsigned int n_traj, traj_i;
+    std::vector<double> t_vec;
+    ort_interp_struct *quinticOrt;
+};
+
 
 class KDLPlanner
 {

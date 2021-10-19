@@ -325,7 +325,8 @@ int main(int argc, char **argv)
             des_pose.p = KDL::Vector(p.pos[0],p.pos[1],p.pos[2]);
 
 #if USE_SHARED_CNTR
-            tau = controller_.sharedCntr(des_pose, des_cart_vel, des_cart_acc, Kp, Kd);
+	    Eigen::Matrix<double, 4,6> obj_data;
+            tau = controller_.sharedCntr(des_pose, des_cart_vel, des_cart_acc, Kp, Kd, obj_data);
 #endif //USE_SHARED_CNTR
 
 #if USE_JNT_ID

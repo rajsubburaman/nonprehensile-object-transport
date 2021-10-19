@@ -79,6 +79,7 @@ public:
     Eigen::Matrix<double,4,1>get_friction_angle_matE(Eigen::Matrix<double,12,1> &_fc);
     KDL::Wrench computeID();
     KDL::Twist computeFD(const KDL::Wrench &Fb) const;
+    KDL::Wrench computeID_spatial();
 
 
 private:

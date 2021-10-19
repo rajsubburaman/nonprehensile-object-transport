@@ -5,6 +5,7 @@
 #include "kdl_robot.h"
 #include "kdl_object.h"
 #include "utils.h"
+#include "casadi/casadi.hpp"
 
 class KDLController
 {
@@ -33,7 +34,15 @@ public:
                            KDL::Twist &_desObjVel,
                            KDL::Twist &_desObjAcc,
                            double &Kp,
-                           double &Kd);
+                           double &Kd,
+                           Eigen::Matrix<double, 4, 6> &_obj_data);
+    
+    Eigen::VectorXd oscCtrl(Eigen::Matrix<double, 6,1> &_desObjPos, 
+                            Eigen::Matrix<double, 6,1> &_desObjVel,
+                            Eigen::Matrix<double, 6,1> &_desObjAcc,
+                            double &Kp,
+                            double &Kd,
+                            Eigen::Matrix<double, 4, 6> &_obj_data);
 
 private:
 

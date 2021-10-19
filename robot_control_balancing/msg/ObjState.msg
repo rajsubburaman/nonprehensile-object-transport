@@ -1,4 +1,13 @@
 float64[6] pose
 float64[6] twist
+float64[6] acc
 uint32 n_con
 float64[] con_force
+float64[6] b_fb
+float64[6] s_fb
+float64[6] b_fb_opt
+float64[6] des_pose
+float64[6] des_twist
+float64[6] des_acc
+float64[6] ctrl_acc
+float64 dt

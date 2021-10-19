@@ -8,6 +8,7 @@
 #include "casadi/casadi.hpp"
 #include <iostream>
 
+typedef Eigen::Matrix<double, 4, 1> Vector4d;
 
 class momentumEstimator
 {
@@ -72,6 +73,13 @@ inline Eigen::MatrixXd toEigen(const std::vector<Eigen::Matrix<double,3,7>>& J)
 inline Eigen::Vector3d toEigen(const KDL::Vector& v)
 {
     return Eigen::Vector3d(v.x(),v.y(),v.z());
+}
+
+inline Eigen::Vector3d rotMtoEigen(const KDL::Rotation &_M)
+{
+    Eigen::Vector3d eul_ang;
+    _M.GetEulerZYX(eul_ang(2),eul_ang(1),eul_ang(0));
+    return eul_ang;
 }
 
 inline Eigen::Matrix3d toEigen(const KDL::Rotation& M)
@@ -159,8 +167,8 @@ inline KDL::Twist adjoint(const KDL::Frame & F, const KDL::Twist &T)
     t << toEigen(T.vel), toEigen(T.rot);
 
     ad.block(0,0,3,3) = toEigen(F.M);
-    ad.block(0,3,3,3) = skew(toEigen(F.p))*toEigen(F.M);;
-    ad.block(3,3,3,3) = toEigen(F.M);;
+    ad.block(0,3,3,3) = skew(toEigen(F.p))*toEigen(F.M);
+    ad.block(3,3,3,3) = toEigen(F.M);
 
     Eigen::Matrix<double,6,1> t_;
     t_ = ad*t;
@@ -168,6 +176,30 @@ inline KDL::Twist adjoint(const KDL::Frame & F, const KDL::Twist &T)
     KDL::Twist a(KDL::Vector(t_[0], t_[1], t_[2]), KDL::Vector(t_[3], t_[4], t_[5]));
 
     return a;
+}
+
+inline KDL::Wrench adjoint_force(const KDL::Frame &_F, const KDL::Wrench &_w)
+{
+    Eigen::Matrix<double,6,6> ad;
+    ad.setZero();
+
+    Eigen::Matrix<double,6,1> W;
+    W << toEigen(_w.force), toEigen(_w.torque);
+
+//     ad.block(0,0,3,3) = toEigen(_F.M).transpose();
+//     ad.block(3,0,3,3) = -1*toEigen(_F.M).transpose()*skew(toEigen(_F.p));
+//     ad.block(3,3,3,3) = toEigen(_F.M).transpose();
+    
+    ad.block(0,0,3,3) = toEigen(_F.M);
+    ad.block(0,3,3,3) = skew(toEigen(_F.p))*toEigen(_F.M);
+    ad.block(3,3,3,3) = toEigen(_F.M);
+    
+    Eigen::Matrix<double,6,1> W_;
+    W_ = ad*W;
+
+    KDL::Wrench Ws(KDL::Vector(W_[0], W_[1], W_[2]), KDL::Vector(W_[3], W_[4], W_[5]));
+
+    return Ws;
 }
 
 
@@ -181,6 +213,18 @@ inline Eigen::Matrix<double,6,6> adjoint(const Eigen::Vector3d & p, const Eigen:
     ad.block(3,3,3,3) = R;
 
     return ad;
+}
+
+inline Eigen::Matrix<double,6,6> adjoint_inverse(const Eigen::Vector3d & p, const Eigen::Matrix3d &R)
+{
+    Eigen::Matrix<double,6,6> ad_inv;
+    ad_inv.setZero();
+
+    ad_inv.block(0,0,3,3) = R.transpose();
+    ad_inv.block(0,3,3,3) = -1*R.transpose()*skew(p);
+    ad_inv.block(3,3,3,3) = R.transpose();
+
+    return ad_inv;
 }
 
 template <class MatT>
@@ -210,7 +254,8 @@ inline Eigen::Matrix<double,3,1> computeOrientationError(const Eigen::Matrix<dou
 {
 
     Eigen::Matrix<double,3,1> e_o;
-    e_o << 0.5*(skew(_R_e.col(0))*(_R_d.col(0)) + skew(_R_e.col(1))*(_R_d.col(1)) + skew(_R_e.col(2))*(_R_d.col(2)));
+//     e_o << 0.5*(skew(_R_e.col(0))*(_R_d.col(0)) + skew(_R_e.col(1))*(_R_d.col(1)) + skew(_R_e.col(2))*(_R_d.col(2)));
+    e_o << 0.5*((_R_e.col(0).cross(_R_d.col(0))) + (_R_e.col(1).cross(_R_d.col(1))) + (_R_e.col(2).cross(_R_d.col(2))));
 //    std::cout << "e_o angle/axis: " << std::endl << e_o.transpose() << std::endl;
 //    Eigen::Quaterniond q_e(_R_e);
 //    Eigen::Quaterniond q_d(_R_d);
@@ -221,6 +266,16 @@ inline Eigen::Matrix<double,3,1> computeOrientationError(const Eigen::Matrix<dou
 //    std::cout << "R_d: " << std::endl << _R_d << std::endl;
 //    std::cout << "R_e: " << std::endl << _R_e << std::endl;
     return e_o;
+}
+
+inline Eigen::Matrix<double, 3,1> compute_quat_err(Vector4d &_qd, Vector4d &_q)
+{
+    Eigen::Matrix<double, 3,1> q_err;
+    double n, n_d;
+    n = _q(0);
+    n_d = _qd(0);
+    q_err = n_d*_q.tail(3) - n*_qd.tail(3) + skew(_qd.tail(3))*_q.tail(3);
+    return q_err;
 }
 
 inline Eigen::Matrix<double,3,1> computeLinearError(const Eigen::Matrix<double,3,1> &_p_d,
@@ -258,6 +313,7 @@ inline void computeErrors(const KDL::Frame &_Fd,
     e << computeLinearError(toEigen(_Fd.p), toEigen(_Fe.p)), computeOrientationError(R_d, R_e);
     edot << computeLinearError(toEigen(_Vd.vel), toEigen(_Ve.vel)), -toEigen(_Ve.rot);//computeOrientationVelocityError(toEigen(_Vd.rot), toEigen(_Ve.rot), R_d, R_e);
 }
+
 
 inline Eigen::MatrixXd weightedPseudoInverse(const Eigen::MatrixXd &W,
                                              const Eigen::MatrixXd &Mat)
@@ -326,6 +382,19 @@ inline casadi::SX eigen_to_sx(Eigen::MatrixXd &_mat)
     return sx_mat;
 }
 
+inline casadi::SX eigen_to_sx(Eigen::Matrix<double,6,1> &_mat)
+{
+    casadi::SX sx_mat = casadi::SX::zeros(_mat.rows(), _mat.cols());
+    for(unsigned int i=0; i<_mat.rows(); i++)
+    {
+        for(unsigned int j=0; j<_mat.cols(); j++)
+        {
+            sx_mat(i, j) = _mat(i, j);
+        }
+    }
+    return sx_mat;
+}
+
 inline casadi::SX eigen_to_sx(Eigen::VectorXd &_vec)
 {
     casadi::SX sx_vec = casadi::SX::zeros(_vec.size(), 1);
@@ -336,14 +405,124 @@ inline casadi::SX eigen_to_sx(Eigen::VectorXd &_vec)
     return sx_vec;
 }
 
-// inline Eigen::MatrixXd dm_to_eigen(std::vector<double> &_X, unsigned int &_size)
-// {
-//     Eigen::Matrix<double,34,1> eigX;
-//     for(unsigned int k=0; k<_size; k++)
-//     {
-//         eigX(k) = _X[k];
-//     }
-//     return eigX;
-// }
+// Quaternion alegbra related functions
+
+inline Vector4d quat_multiply(Vector4d &_p, Vector4d &_q)
+{
+    double p0q0 = _p(0)*_q(0);
+    double pdot_q = _p.tail(3).dot(_q.tail(3));
+//     std::cout<<"pdot_q: "<<pdot_q<<std::endl;
+    Eigen::Vector3d p0q = _p(0)*_q.tail(3);
+    Eigen::Vector3d q0p = _q(0)*_p.tail(3);
+    Eigen::Vector3d _p3(0.0,0.0,0.0), _q3(0.0,0.0,0.0);
+    _p3 = _p.tail(3); _q3 = _q.tail(3);
+    Eigen::Vector3d pcross_q(0.0,0.0,0.0);
+    pcross_q = _p3.cross(_q3);
+    Vector4d pq(0.0,0.0,0.0,0.0);
+    pq(0) = p0q0 - pdot_q;
+    pq.tail(3) = p0q + q0p + pcross_q;
+//     std::cout<<"pq: "<<pq.transpose()<<std::endl;
+    return pq;
+}
+
+inline double quat_dot(Vector4d &_p, Vector4d &_q)
+{
+    double pdot_q;
+    pdot_q = _p.dot(_q);
+    return pdot_q;
+}
+
+inline Vector4d quat_qw(Eigen::Vector3d &_w, Vector4d &_q)
+{
+    Vector4d p(0.0, 0.0, 0.0, 0.0);
+    p.tail(3) = _w;
+//     std::cout<<"p:"<<p.transpose()<<std::endl;
+//     std::cout<<"_q:"<<_q.transpose()<<std::endl;
+    return quat_multiply(p, _q);
+}
+
+inline double quat_norm(Vector4d &_q)
+{
+    Vector4d q_star = _q;
+    q_star.tail(3) = -1*q_star.tail(3);
+    return std::sqrt(quat_dot(_q, _q));
+}
+
+inline Vector4d quat_conj(Vector4d &_q)
+{
+    Vector4d q_c;
+    q_c.tail(3) = -1*_q.tail(3);
+    return q_c;
+}
+
+inline Vector4d quat_inv(Vector4d &_q)
+{
+    Vector4d q_star, q_inv;
+    q_star = quat_conj(_q);
+    q_inv = q_star/(std::pow(quat_norm(_q),2.0));
+    return q_inv;
+}
+
+inline Vector4d mat_q_form(Vector4d &_q)
+{
+    Vector4d q;
+    q(0) = _q(3);
+    q.tail(3) = _q.tail(3);
+    return q;
+}
+
+inline Eigen::Matrix<double, 2,4> get_quat(Eigen::Vector3d &_eul_ini, Eigen::Vector3d &_eul_des)
+{
+    Eigen::Matrix<double, 2, 4> q_mat;
+    KDL::Rotation r1 = KDL::Rotation::EulerZYX(_eul_ini(2), _eul_ini(1), _eul_ini(0));
+    r1.GetQuaternion(q_mat(0,1),q_mat(0,2),q_mat(0,3),q_mat(0,0));
+    KDL::Rotation r2 = KDL::Rotation::EulerZYX(_eul_des(2), _eul_des(1), _eul_des(0));
+    r2.GetQuaternion(q_mat(1,1),q_mat(1,2),q_mat(1,3),q_mat(1,0));
+    return q_mat;
+}
+
+inline Vector4d euler_to_quat(Eigen::Vector3d &_euler)
+{
+    Vector4d q(0.0,0.0,0.0,0.0);
+    KDL::Rotation r1 = KDL::Rotation::EulerZYX(_euler(2), _euler(1), _euler(0));
+    std::cout<<"r1: "<<toEigen(r1)<<std::endl;
+    r1.GetQuaternion(q(1),q(2),q(3),q(0));
+    std::cout<<"q: "<<q.transpose()<<std::endl;
+    return q;
+}
+
+inline Eigen::Vector3d quat_to_euler(Vector4d &_quat)
+{
+    Eigen::Vector3d eul_ang(0.0,0.0,0.0);
+    KDL::Rotation r1 = KDL::Rotation::Quaternion(_quat(1),_quat(2),_quat(3),_quat(0));
+    r1.GetEulerZYX(eul_ang(2),eul_ang(1),eul_ang(0));
+    return eul_ang;
+}
+
+inline void computer_pos_ort_errors(const Eigen::Matrix<double, 6,1> &_des_pose,
+                                    const Eigen::Matrix<double, 6,1> &_des_twist,
+                                    const Eigen::Matrix<double, 6,1> &_cur_pose,
+                                    const Eigen::Matrix<double, 6,1> &_cur_twist,
+                                    Eigen::Matrix<double, 6,1> &_pose_err,
+                                    Eigen::Matrix<double, 6,1> &_twist_err)
+{
+    Vector4d q_des, q;
+    Eigen::Vector3d eul_d, eul_i;
+    eul_d = _des_pose.tail(3);
+    eul_i = _cur_pose.tail(3);
+    q_des = euler_to_quat(eul_d);
+    q = euler_to_quat(eul_i);
+    Eigen::Matrix3d Rd, Ri;
+    KDL::Rotation r1 = KDL::Rotation::EulerZYX(eul_d(2), eul_d(1), eul_d(0));
+    Rd = toEigen(r1);
+    KDL::Rotation r2 = KDL::Rotation::EulerZYX(eul_i(2), eul_i(1), eul_i(0));
+    Ri = toEigen(r2);
+    std::cout<<"eul_d: "<<eul_d.transpose()<<std::endl;
+    std::cout<<"eul_i: "<<eul_i.transpose()<<std::endl;
+    std::cout<<"ort_err(eul): "<<computeOrientationError(Rd, Ri).transpose()<<std::endl;
+    std::cout<<"ort_err(quat): "<<compute_quat_err(q_des, q).transpose()<<std::endl;
+    _pose_err << computeLinearError(_des_pose.head(3),_cur_pose.head(3)), compute_quat_err(q_des, q);
+    _twist_err << computeLinearError(_des_twist.head(3),_cur_twist.head(3)), computeLinearError(_des_twist.tail(3),_cur_twist.tail(3));
+}
 
 #endif

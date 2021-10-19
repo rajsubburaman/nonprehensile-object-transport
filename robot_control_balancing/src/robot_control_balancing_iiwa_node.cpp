@@ -93,6 +93,7 @@ int main(int argc, char **argv)
     ros::NodeHandle n;
         
     robotCtrlBalMod = new robot_control_balancing_mod();
+    std::cout<<"Exits constructor !!!"<<std::endl;
     robotCtrlBalMod->Init();
     
     // Rate
@@ -293,7 +294,7 @@ int main(int argc, char **argv)
     robotCtrlBalMod->set_TargetPos(rel_target_pos);
 
     // Plan trajectory
-    double traj_duration = 1.5, acc_duration = 0.75, t = 0.0, init_time_slot = 0.0;
+    double traj_duration = 1.0, acc_duration = 0.75, t = 0.0, init_time_slot = 0.0;
     //robotCtrlBalMod->plan_trajectory(traj_duration,acc_duration,t);
 
     //momentumEstimator est(5.0, robot.getNrJnts());
@@ -306,7 +307,7 @@ int main(int argc, char **argv)
     
 
     // Gains
-    double Kp = 50, Kd = sqrt(Kp);
+    double Kp = 50.0, Kd = sqrt(Kp);
 
     /*gazebo_msgs::SetLinkState obj_current_state = obj_init_state;
     KDL::Vector obj_init_pos(obj_init_state.request.link_state.pose.position.x,

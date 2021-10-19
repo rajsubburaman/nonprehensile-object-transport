@@ -39,7 +39,7 @@
 #include <robot_control_balancing/ObjState.h>
 
 
-
+typedef Eigen::Matrix<double,4,1> Vector4d;
 //using namespace RigidBodyDynamics;
 using namespace Eigen;
 using namespace casadi;
@@ -77,6 +77,8 @@ private:
     KDLPlanner traj_plan;
     KDLController robCtrlr;
     QuinticPlanner quintic_traj;
+    QuatQuinticPlan ort_quintic_traj;
+//     QuatQuinticPlan *ort_quintic_traj = NULL;
     
     //KDLPlanner *traj_plan = NULL;
     //KDLController *robCtrlr = NULL;
@@ -85,20 +87,23 @@ private:
     KDL::Frame des_pose;
     KDL::Twist des_cart_vel, des_cart_acc;
 
-
     std::string rob_chain[31];
     double dt,t1,t2;
     double ini_time, final_time, current_time;
     double poly_a, poly_b, poly_c;
     double obj_mass, s_linVel_norm, s_angVel_norm;
+    double f_coeff;
     uint32_t execute_pose;
     uint32_t pose;
+    unsigned int quat_count;
 
     std::vector<double> jnt_pos, jnt_vel, obj_pos,  obj_vel;
     
     Vector3d obj_initial_pos, obj_target_pos;
+    Vector3d eul_k_p1, w_k_p1, wd_k_p1;
     VectorXd Q, Qd, Qdd, Q_comp, Q_ini, delta_q, Ref_pose;
     VectorXd Q_sense, Qd_sense, IMU_sense, q_final;
+    Eigen::Matrix<double, 6,1> pose_d, twist_d, acc_d;
     VectorXd tau, pd_tau;
     
     Matrix3d obj_inertia;
@@ -143,6 +148,10 @@ public:
     //double polynomial_interpolation(double j_value, double time, double t_f );
 
     void testCasadi();
+    
+    void test_quat_quintic_planner();
+    
+    double compute_tilting_angle(double &_acc_est);
 
     void pub_jntVal();
 
@@ -166,11 +175,17 @@ public:
     
     void plan_trajectory(double &_traj_duration,double & _acc_duration, double &_t);
     
-    void get_desPose_dt(double &_traj_duration, double &_acc_duration, double &_t, double &_init_time_slot);
+    void get_desPose_dt(double &_traj_duration, double &_acc_duration, 
+                        double &_t, double &_init_time_slot);
     
     void plan_quintic_traj(double &_traj_duration);
     
     void get_desPose_quintic_dt(double &_traj_duration, double &_t);
+
+    void plan_quintic_ort_traj(std::vector<Eigen::Vector3d> &_acc_knot,
+                               std::vector<Eigen::Vector3d> &_t_acc_knot);
+    
+    void interp_quintic_ort_traj(double &_t, double &_dt);
     
     void initialize_controller();
     
@@ -179,6 +194,8 @@ public:
     void jointPD_Tau(double &_Kp, double &_Kd);
     
     void pub_Tau(const char *ctrl_mode);
+    
+    void get_obj_data(Eigen::Matrix<double, 4, 6> &_obj_data);
     
     void pub_obj_state();
 

@@ -6,6 +6,7 @@
 #include <kdl/chainiksolverpos_nr_jl.hpp>
 #include <kdl/chainiksolvervel_pinv.hpp>
 #include <kdl/chainjnttojacsolver.hpp>
+#include <kdl/chainfksolver.hpp>
 #include <kdl/chainfksolverpos_recursive.hpp>
 #include <kdl/chainfksolvervel_recursive.hpp>
 #include <kdl/chainjnttojacdotsolver.hpp>
@@ -62,6 +63,7 @@ public:
     std::vector<Contact> getContacts() const;
     void setContacts(const std::vector<Contact> &contacts);
     std::vector<Eigen::Matrix<double, 3, 7>> getContactsBodyJac() const;
+    std::vector<Eigen::Matrix<double,3,7>> getContactsSpatialJac() const;
     void setContactsWrenches(const std::vector<KDL::Wrench> &_w);
 
     // object
@@ -93,6 +95,7 @@ public:
                    Eigen::VectorXd  &_qd_des,
                    Eigen::VectorXd  &_qdd_des,
                    bool &_jpos_fix);
+    
 
 private:
 
@@ -104,6 +107,7 @@ private:
     KDL::ChainJntToJacSolver* jacSol_;
     KDL::ChainFkSolverPos_recursive* fkSol_;
     KDL::ChainFkSolverVel_recursive* fkVelSol_;
+    KDL::ChainFkSolverAcc* fkAccSol_;
     KDL::ChainJntToJacDotSolver* jntJacDotSol_;
 
     // joints
@@ -131,6 +135,7 @@ private:
     std::vector<Contact> contacts_;
     std::vector<KDL::Frame> ee_F_c; // contact frames in end-effector frame
     std::vector<Eigen::Matrix<double,3,7>> b_J_c_; // contact Jacobian in body frame
+    std::vector<Eigen::Matrix<double,3,7>> s_J_c_; // contact Jacobian in spatia frame
 
     //object
     KDLObject* obj_;
@@ -141,6 +146,11 @@ private:
     KDL::Jacobian b_J_dot_obj_;     // object Jacobian dot in body frame
     KDL::Twist s_V_obj_;            // object twist in spatial frame
     KDL::Twist b_V_obj_;            // object twist in body frame
+    
+    // OSC terms
+    Eigen::Matrix<double,6,6> M_bar;
+    Eigen::Matrix<double,6,1> C_bar;
+    Eigen::Matrix<double,6,1> g_bar;
 
 
 };

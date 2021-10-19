@@ -608,6 +608,26 @@ void KDLObject::computeN()
     N_ << mass_*toEigen(R)*g_, 0.0, 0.0, 0.0;
 }
 
+KDL::Wrench KDLObject::computeID_spatial()
+{
+    KDL::Wrench Fb;
+    Eigen::Matrix<double,6,1> Coriolis, Gravity;
+    
+    KDL::Twist t = getSpatialVelocity();
+    Eigen::Vector3d v = toEigen((t.vel));
+    Eigen::Vector3d omega = toEigen((t.rot));
+    std::cout<<"b_V_obj: "<< v.transpose()<<std::endl;
+    std::cout<<"b_omega_obj: "<< omega.transpose()<<std::endl;
+    Coriolis << omega.cross(mass_*v), omega.cross(I_*omega);
+    
+    KDL::Rotation R = getFrame().M;
+    Gravity << mass_*toEigen(R)*g_, 0.0, 0.0, 0.0;
+    
+    Fb = toKDLWrench(Coriolis - Gravity);
+    return Fb;
+    
+}
+
 KDL::Twist KDLObject::computeFD(const KDL::Wrench &Fb) const
 {
     Eigen::Matrix<double,6,1> Vbdot = getMassMatrix().inverse()*(-C_ + N_ + toEigen(Fb));

@@ -27,6 +27,7 @@ KDLRobot::KDLRobot(KDL::Tree &robot_tree)
     s_J_dot_obj_.data.setZero();
     b_J_dot_obj_.data.setZero();
     b_J_c_.resize(4);
+    s_J_c_.resize(4);
     obj_ = new KDLObject();
     jntArray_ = KDL::JntArray(n_);
     jntVel_ = KDL::JntArray(n_);
@@ -80,6 +81,12 @@ void KDLRobot::update(std::vector<double> _jnt_values, std::vector<double> _jnt_
     KDL::changeBase(s_J_dot_ee_, s_F_ee_.M.Inverse(), b_J_dot_ee_);
     s_V_ee_ = s_T_f.RefPoint(s_p_f_ee);
     
+    //Object test
+    KDL::Frame testF(KDL::Rotation::EulerZYX(0, 0, -0.35), KDL::Vector(0.59, -0.31, 0.52));
+    obj_->setFrame(testF);
+    KDL::Wrench Fb = obj_->computeID();
+    std::cout<<"Fb (test): "<< toEigen(Fb).transpose() << std::endl;
+    std::cout<<"Fs (test): "<< toEigen(adjoint_force(obj_->getFrame(),Fb)).transpose() << std::endl;
 
     // object
     obj_->setFrame(s_F_ee_*ee_F_obj_);
@@ -102,6 +109,12 @@ void KDLRobot::update(std::vector<double> _jnt_values, std::vector<double> _jnt_
         // KDL::changeBase(J, obj_->getFrame().M.Inverse(), J);
         Eigen::Matrix<double,3,7> J_ci = obj_->getContacts().at(0).getB().transpose()*J.data;
         b_J_c_.at(i) = J_ci;
+        
+        KDL::Vector s_p_ee_c = contacts_[i].getFrame().p - s_F_ee_.p;
+        KDL::Jacobian sJ(n_);
+        KDL::changeRefPoint(s_J_ee_, s_p_ee_c, sJ);
+        J_ci = obj_->getContacts()[0].getB().transpose()*sJ.data;
+        s_J_c_[i] = J_ci;
     }
     Eigen::Vector3d obj_rpy;
     obj_->getFrame().M.GetRPY(obj_rpy(0), obj_rpy(1), obj_rpy(2));
@@ -132,6 +145,8 @@ void KDLRobot::update(std::vector<double> _jnt_values, std::vector<double> _jnt_
     //    std::cout << "cart vel: "<< cart_vel_.vel << " "<< cart_vel_.rot << std::endl;
 
 }
+
+
 
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -283,6 +298,11 @@ std::vector<Eigen::Matrix<double,3,7>> KDLRobot::getContactsBodyJac() const
     return b_J_c_;
 }
 
+std::vector<Eigen::Matrix<double,3,7>> KDLRobot::getContactsSpatialJac() const
+{
+    return s_J_c_;
+}
+
 void KDLRobot::setContacts(const std::vector<Contact> &_contact)
 {
     contacts_.resize(_contact.size());
@@ -372,3 +392,5 @@ void KDLRobot::getInvKin(KDL::Frame &_desObjPos,
     std::cout<<"_qd_des: "<<_qd_des.transpose()<<std::endl;
     std::cout<<"_qdd_des: "<<_qdd_des.transpose()<<std::endl;
 }
+
+
