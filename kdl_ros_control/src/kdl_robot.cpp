@@ -82,11 +82,11 @@ void KDLRobot::update(std::vector<double> _jnt_values, std::vector<double> _jnt_
     s_V_ee_ = s_T_f.RefPoint(s_p_f_ee);
     
     //Object test
-    KDL::Frame testF(KDL::Rotation::EulerZYX(0, 0, -0.35), KDL::Vector(0.59, -0.31, 0.52));
+    /*KDL::Frame testF(KDL::Rotation::EulerZYX(0, 0, -0.35), KDL::Vector(0.59, -0.31, 0.52));
     obj_->setFrame(testF);
     KDL::Wrench Fb = obj_->computeID();
     std::cout<<"Fb (test): "<< toEigen(Fb).transpose() << std::endl;
-    std::cout<<"Fs (test): "<< toEigen(adjoint_force(obj_->getFrame(),Fb)).transpose() << std::endl;
+    std::cout<<"Fs (test): "<< toEigen(adjoint_force(obj_->getFrame(),Fb)).transpose() << std::endl;*/
 
     // object
     obj_->setFrame(s_F_ee_*ee_F_obj_);
@@ -118,7 +118,7 @@ void KDLRobot::update(std::vector<double> _jnt_values, std::vector<double> _jnt_
     }
     Eigen::Vector3d obj_rpy;
     obj_->getFrame().M.GetRPY(obj_rpy(0), obj_rpy(1), obj_rpy(2));
-    std::cout<<"obj orientation: "<< obj_rpy.transpose()<<std::endl;
+//     std::cout<<"obj orientation: "<< obj_rpy.transpose()<<std::endl;
     //std::cout <<"obj frame: "<<obj_->getFrame()<<std::endl;
     //    std::cout << "s_F_f: " << std::endl << s_Fv_f.GetFrame() << std::endl;
     //    std::cout << "s_F_ee: " << std::endl << s_F_ee_ << std::endl;

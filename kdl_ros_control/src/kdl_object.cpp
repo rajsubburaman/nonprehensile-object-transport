@@ -130,15 +130,26 @@ KDLObject::KDLObject(double &m, Eigen::Matrix3d &I, std::vector<KDL::Frame> &c, 
     G_.setZero();
     for (unsigned int i = 0; i < c.size(); i++)
         addContact(c.at(i));
-
+    
+    Fc_mat_.setZero(12,16);
+    Eigen::Matrix<double,3,4> Fc_hat;
+    Fc_hat = contacts_[0].getConeVersors();
+    unsigned int sR, sC;
+    for(unsigned int ii=0; ii<4; ii++)
+    {
+        sR = ii*3; sC = ii*4;
+        Fc_mat_.block(sR,sC,3,4) = Fc_hat;
+    }    
+    
     std::cout << "Object created " << std::endl;
     std::cout << "Grasp matrix: " << std::endl;
     std::cout << G_ << std::endl;
     std::cout << "Grasp orientation matrix: "<< std::endl;
     std::cout << Go_ << std::endl;
     
-    std::cout << "Friction cone matrix: " << std::endl;
+    std::cout << "Contact friction cone matrix: " << std::endl;
     std::cout << getContacts().at(0).getConeVersors() << std::endl;
+    
 }
 
 void KDLObject::computeContactForces(KDL::Wrench &F_b)
@@ -484,6 +495,7 @@ void KDLObject::computeContactForces_casadi(KDL::Wrench &_F_b)
     //solver_options["schur"] = schur;
     solver_options["print_time"] = false;
     solver_options["printLevel"] = "low";
+    solver_options["error_on_fail"] = false;
     //solver_options["error_on_fail"] = false;
     
     // Create solver instance
@@ -532,8 +544,7 @@ void KDLObject::computeContactForces_casadi(KDL::Wrench &_F_b)
         
         c_w.at(i) = KDL::Wrench(toKDL(Fc.block(0+3*i,0,3,1)), KDL::Vector(0,0,0));
     }
-    this->setContactWrenches(c_w);
-    
+    this->setContactWrenches(c_w);    
     
 }
 
@@ -580,6 +591,11 @@ Eigen::Matrix<double,4,1> KDLObject::get_friction_angle_matE(Eigen::Matrix<doubl
     return Fang_mat;
 }
 
+Eigen::Matrix<double,12,16> KDLObject::getFrictionConeMatrix() const
+{
+    return Fc_mat_;
+}
+
 KDL::Wrench KDLObject::computeID()
 {
     KDL::Wrench Fb;
@@ -597,8 +613,8 @@ void KDLObject::computeC()
     KDL::Twist t = getBodyVelocity();
     Eigen::Vector3d v = toEigen((t.vel));
     Eigen::Vector3d omega = toEigen((t.rot));
-    std::cout<<"b_V_obj: "<< v.transpose()<<std::endl;
-    std::cout<<"b_omega_obj: "<< omega.transpose()<<std::endl;
+//     std::cout<<"b_V_obj: "<< v.transpose()<<std::endl;
+//     std::cout<<"b_omega_obj: "<< omega.transpose()<<std::endl;
     C_ << omega.cross(mass_*v), omega.cross(I_*omega);
 }
 
@@ -616,8 +632,8 @@ KDL::Wrench KDLObject::computeID_spatial()
     KDL::Twist t = getSpatialVelocity();
     Eigen::Vector3d v = toEigen((t.vel));
     Eigen::Vector3d omega = toEigen((t.rot));
-    std::cout<<"b_V_obj: "<< v.transpose()<<std::endl;
-    std::cout<<"b_omega_obj: "<< omega.transpose()<<std::endl;
+//     std::cout<<"b_V_obj: "<< v.transpose()<<std::endl;
+//     std::cout<<"b_omega_obj: "<< omega.transpose()<<std::endl;
     Coriolis << omega.cross(mass_*v), omega.cross(I_*omega);
     
     KDL::Rotation R = getFrame().M;
@@ -626,6 +642,26 @@ KDL::Wrench KDLObject::computeID_spatial()
     Fb = toKDLWrench(Coriolis - Gravity);
     return Fb;
     
+}
+
+casadi::SX KDLObject::compute_coriolis_SX(casadi::SX &_sV)
+{
+    SX C = SX::zeros(6,1);
+    SX I = SX::zeros(3,3);
+    I(0,0) = I_(0,0); I(1,1) = I_(1,1); I(2,2) = I_(2,2);
+    C(Slice(0,3)) = SX::cross(_sV(Slice(3,6)),mass_*_sV(Slice(0,3)));
+    C(Slice(3,6)) = SX::cross(_sV(Slice(3,6)),mtimes(I,_sV(Slice(3,6))));
+    return C;
+}
+
+casadi::SX KDLObject::compute_gravity_SX(casadi::SX &_rotM)
+{
+    auto N = SX::zeros(6,1);
+    auto g = SX::zeros(3,1);
+    g(2) = -9.81; 
+    N(Slice(0,3)) = mass_*mtimes(_rotM,g);
+    N(Slice(3,6)) = SX::zeros(3,1);
+    return N;
 }
 
 KDL::Twist KDLObject::computeFD(const KDL::Wrench &Fb) const

@@ -333,7 +333,7 @@ void QuatQuinticPlan::quat_plan_interp(double& _t_k, double& _t_k_p1,
         if(_t_k>=quinticOrt[ii].t_i)
             traj_i = ii;
     }
-    std::cout<<"ort traj used: "<<traj_i<<std::endl;
+//     std::cout<<"ort traj used: "<<traj_i<<std::endl;
     double t_f = quinticOrt[traj_i].t_f;
     std::string interp_method;
     interp_method = _method;
@@ -351,7 +351,7 @@ void QuatQuinticPlan::quat_plan_interp(double& _t_k, double& _t_k_p1,
     compute_w_derivatives(quinticOrt[traj_i].q_k_p1, 
                           quinticOrt[traj_i].qd_k_p1, 
                           quinticOrt[traj_i].qdd_k_p1);
-    std::cout<<"q_k_p1: "<<quinticOrt[traj_i].q_k_p1.transpose()<<std::endl;
+//     std::cout<<"q_k_p1: "<<quinticOrt[traj_i].q_k_p1.transpose()<<std::endl;
     quinticOrt[traj_i].qbar_k_p1 = quinticOrt[traj_i].q_k_p1/(quat_norm(quinticOrt[traj_i].q_k_p1));    
     _qbar_k_p1 = quinticOrt[traj_i].qbar_k_p1;
     _w_k_p1 = quinticOrt[traj_i].w_k_p1;

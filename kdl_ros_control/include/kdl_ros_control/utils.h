@@ -8,6 +8,7 @@
 #include "casadi/casadi.hpp"
 #include <iostream>
 
+using namespace casadi;
 typedef Eigen::Matrix<double, 4, 1> Vector4d;
 
 class momentumEstimator
@@ -382,6 +383,19 @@ inline casadi::SX eigen_to_sx(Eigen::MatrixXd &_mat)
     return sx_mat;
 }
 
+inline casadi::SX eigen_to_sx(Eigen::Matrix<double, 6,6> &_mat)
+{
+    casadi::SX sx_mat = casadi::SX::zeros(6,6);
+    for(unsigned int i=0; i<6; i++)
+    {
+        for(unsigned int j=0; j<6; j++)
+        {
+            sx_mat(i, j) = _mat(i, j);
+        }
+    }
+    return sx_mat;
+}
+
 inline casadi::SX eigen_to_sx(Eigen::Matrix<double,6,1> &_mat)
 {
     casadi::SX sx_mat = casadi::SX::zeros(_mat.rows(), _mat.cols());
@@ -403,6 +417,58 @@ inline casadi::SX eigen_to_sx(Eigen::VectorXd &_vec)
         sx_vec(j,0) = _vec(j);
     }
     return sx_vec;
+}
+
+inline casadi::SX rpy_rotM_SX(casadi::SX &_r, casadi::SX &_p, casadi::SX &_y)
+{    
+    auto Rx = casadi::SX::eye(3);
+    auto Ry = casadi::SX::eye(3);
+    auto Rz = casadi::SX::eye(3);
+    
+    Rx(1,1) = SX::cos(_r); Rx(1,2) = -1*SX::sin(_r); 
+    Rx(2,1) = SX::sin(_r); Rx(2,2) = SX::cos(_r);
+    
+    Ry(0,0) = SX::cos(_p); Ry(0,2) = SX::sin(_p); 
+    Ry(2,0) = -1*SX::sin(_p); Ry(2,2) = SX::cos(_p);
+    
+    Rz(0,0) = SX::cos(_y); Rz(0,1) = -1*SX::sin(_y); 
+    Rz(1,0) = SX::sin(_y); Rz(1,1) = SX::cos(_y);
+    
+    return mtimes(mtimes(Rz, Ry),Rx);
+}
+
+inline casadi::SX adjoint_inverse_SX(casadi::SX &_pose)
+{
+    SX r,p,y;
+    r = _pose(3); p = _pose(4); y = _pose(5);
+    auto rotM = rpy_rotM_SX(r,p,y);
+    
+    auto ad_sx = SX::zeros(6,6);
+    ad_sx(Slice(0,3),Slice(0,3)) = rotM.T();
+    ad_sx(Slice(0,3), Slice(3,6)) = mtimes(-1*rotM.T(),SX::skew(_pose(Slice(0,3))));
+    ad_sx(Slice(3,6),Slice(3,6)) = rotM.T();
+    
+    return ad_sx;    
+}
+
+inline casadi::SX compute_ort_error_sx(SX &_eul_opt, SX &_eul_i)
+{
+    SX R_opt = SX::zeros(3,3);
+    SX R_i = SX::zeros(3,3);
+    SX r,p,y;
+    
+    r = _eul_opt(0); p = _eul_opt(1); y = _eul_opt(2);
+    R_opt = rpy_rotM_SX(r,p,y);
+    
+    r = _eul_i(0); p = _eul_i(1); y = _eul_i(2);
+    R_i = rpy_rotM_SX(r,p,y);
+    
+    SX ort_err = SX::zeros(3,1);
+    ort_err = 0.5*(SX::cross(R_i(Slice(0,3), Slice(0,1)),(R_opt(Slice(0,3),Slice(0,1)))) + 
+                   SX::cross(R_i(Slice(0,3), Slice(1,2)),(R_opt(Slice(0,3),Slice(1,2)))) + 
+                   SX::cross(R_i(Slice(0,3), Slice(2,3)),(R_opt(Slice(0,3),Slice(2,3))))); 
+    
+    return ort_err;    
 }
 
 // Quaternion alegbra related functions
@@ -485,9 +551,9 @@ inline Vector4d euler_to_quat(Eigen::Vector3d &_euler)
 {
     Vector4d q(0.0,0.0,0.0,0.0);
     KDL::Rotation r1 = KDL::Rotation::EulerZYX(_euler(2), _euler(1), _euler(0));
-    std::cout<<"r1: "<<toEigen(r1)<<std::endl;
+//     std::cout<<"r1: "<<toEigen(r1)<<std::endl;
     r1.GetQuaternion(q(1),q(2),q(3),q(0));
-    std::cout<<"q: "<<q.transpose()<<std::endl;
+//     std::cout<<"q: "<<q.transpose()<<std::endl;
     return q;
 }
 
@@ -517,11 +583,11 @@ inline void computer_pos_ort_errors(const Eigen::Matrix<double, 6,1> &_des_pose,
     Rd = toEigen(r1);
     KDL::Rotation r2 = KDL::Rotation::EulerZYX(eul_i(2), eul_i(1), eul_i(0));
     Ri = toEigen(r2);
-    std::cout<<"eul_d: "<<eul_d.transpose()<<std::endl;
-    std::cout<<"eul_i: "<<eul_i.transpose()<<std::endl;
-    std::cout<<"ort_err(eul): "<<computeOrientationError(Rd, Ri).transpose()<<std::endl;
-    std::cout<<"ort_err(quat): "<<compute_quat_err(q_des, q).transpose()<<std::endl;
-    _pose_err << computeLinearError(_des_pose.head(3),_cur_pose.head(3)), compute_quat_err(q_des, q);
+//     std::cout<<"eul_d: "<<eul_d.transpose()<<std::endl;
+//     std::cout<<"eul_i: "<<eul_i.transpose()<<std::endl;
+//     std::cout<<"ort_err(eul): "<<computeOrientationError(Rd, Ri).transpose()<<std::endl;
+//     std::cout<<"ort_err(quat): "<<compute_quat_err(q_des, q).transpose()<<std::endl;
+    _pose_err << computeLinearError(_des_pose.head(3),_cur_pose.head(3)), -1*computeOrientationError(Rd, Ri);
     _twist_err << computeLinearError(_des_twist.head(3),_cur_twist.head(3)), computeLinearError(_des_twist.tail(3),_cur_twist.tail(3));
 }
 

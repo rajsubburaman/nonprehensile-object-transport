@@ -43,7 +43,7 @@ Eigen::VectorXd KDLController::sharedCntr(KDL::Frame &_desObjPos,
     F_b = F_b + toKDLWrench(y);
     std::cout << "F_b ID + y: " << toEigen(F_b).transpose() << std::endl;
     _obj_data.row(0) = toEigen(F_b).transpose();
-    //obj_->computeContactForces(F_b);
+//     obj_->computeContactForces(F_b);
     obj_->computeContactForces_casadi(F_b);
     KDL::Twist Vbdot = obj_->computeFD(F_b);
     std::cout << "Vbdot: " << toEigen(Vbdot).transpose() << std::endl;
@@ -231,55 +231,77 @@ Eigen::VectorXd KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_desObjPos,
     Eigen::Matrix<double, 6,1> s_F;
     s_F = (A + M_obj)*acc_req + C + G + obj_nonlin;
     _obj_data.row(1) = s_F.transpose();
-    _obj_data.row(0) = (adjoint_inverse(toEigen(obj_->getFrame().p), toEigen(obj_->getFrame().M))*s_F).transpose();
     Eigen::Matrix<double, 7,1> tau_null;
     Eigen::Matrix<double, 7,1> q_rest;
     q_rest << 0.0, 1.57, -1.57, -1.2, 1.57, -1.57, -0.37;
+    
+    // Object wrench in body and spatial coordinates
+    Eigen::Matrix<double,6,1> sF_obj, bF_obj;
+    sF_obj = s_F - ((A*acc_req) + C + G);
+    Eigen::Matrix<double,6,6> adjMat_inv;
+    adjMat_inv = adjoint_inverse(toEigen(obj_->getFrame().p), toEigen(obj_->getFrame().M));
+    bF_obj = adjMat_inv*sF_obj;
+    _obj_data.row(0) = (adjMat_inv*s_F).transpose();
+    std::cout<<"s_F(total): "<<s_F.transpose()<<std::endl;
+//     std::cout<<"sF_obj: "<<sF_obj.transpose()<<std::endl;
+//     std::cout<<"bF_obj: "<<bF_obj.transpose()<<std::endl;
+    
+    // Contact friction forces
+    Eigen::MatrixXd Gr_inv;
+    Gr_inv = Eigen::MatrixXd::Zero(12,6);
+    Gr_inv = rightPseudoInverse(obj_->getGraspMatrix());
+    Eigen::Matrix<double,12,1>Fc;
+    Fc = Gr_inv*bF_obj;    
+//     std::cout<<"Fc: "<<Fc.transpose()<<std::endl;
+    // Lambda
+    Eigen::MatrixXd lambda, Fc_mat_inv;
+    lambda = Eigen::MatrixXd::Zero(16,1);
+    Fc_mat_inv = Eigen::MatrixXd::Zero(16,12);
+    Fc_mat_inv = rightPseudoInverse(obj_->getFrictionConeMatrix());
+    lambda = Fc_mat_inv*Fc;
+//     std::cout<<"Lambda: "<< (rightPseudoInverse(obj_->getFrictionConeMatrix())*Fc).transpose()<<std::endl;
+    
     Eigen::Matrix<double, 7,7> w_red, osc_Ns;
     w_red = Eigen::Matrix<double,7,7>::Identity()*0.5;
     osc_Ns = (Eigen::Matrix<double, 7,7>::Identity() - (s_Jobj.transpose()*(weightedPseudoInverse(robot_->getJsim(), s_Jobj)).transpose()));
     tau_null = (-25.0*robot_->getJntVelocities()) + (-0.0*w_red*(q_rest - robot_->getJntValues())) ;
     
-    osc_tau.setZero(7);
-//     osc_tau = s_Jobj.transpose()*((A + M_obj)*acc_req + C + G + obj_nonlin) + osc_Ns*tau_null;
-    osc_tau = s_Jobj.transpose()*(s_F) + osc_Ns*tau_null;
+//     osc_tau.setZero(7);
+//     osc_tau = s_Jobj.transpose()*(s_F) + osc_Ns*tau_null;
     
-    // Object contac jacobian
-    /*SX s_Jcon = SX::zeros(12,7);
-    Eigen::MatrixXd temp_Jcon;
-    int sR, eR, sC, eC;
-    for(unsigned int j=0; j<obj_->getContacts().size(); j++)
-    {
-        sR = j*3; eR = (j+1)*3;
-        temp_Jcon = robot_->getContactsSpatialJac()[j];
-        s_Jcon(Slice(sR,eR),Slice(0,7)) = eigen_to_sx(temp_Jcon);
-    }*/
     
     // QP solver
-    /*int N = 24; // 6*x_ddot, 6*x_dot, 6*x, 6*F
+    /*int n = 40; // 6*x_ddot, 6*x_dot, 6*x, 6*F, 16*lambda
     Eigen::Matrix<double,6,1> temp;
     temp = C + G + obj_nonlin;
     SX cost_func = 0;
     SX nonlin_terms = eigen_to_sx(temp);
+    
+    // Jacobian matrix
     Eigen::MatrixXd tempJ;
+    tempJ = Eigen::MatrixXd::Zero(s_Jobj.rows(),s_Jobj.cols());
     tempJ = s_Jobj;
     SX s_Jobj_sx = eigen_to_sx(tempJ);
     
+    // Inertia Matrices
+    SX A_sx = eigen_to_sx(A);
+    SX Mobj_sx = eigen_to_sx(M_obj); 
+    
+    // Adjoint matrix inverse
+    SX adjM_inv_sx = eigen_to_sx(adjMat_inv);
+    
+    // Grasp matrix
+    SX Gr_inv_sx = eigen_to_sx(Gr_inv);
+    
     // Contact cone matrix
-    Eigen::MatrixXd Cvecs;
-    Cvecs = obj_->getContacts()[0].getConeVersors();
-    SX Cf = SX::zeros(12, 16);
-    SX cvec_sx = eigen_to_sx(Cvecs);
-
-    for (unsigned int j=0; j<obj_->getContacts().size(); j++)
-    {
-        sR = j*3; eR = (j+1)*3;
-        sC = j*4; eC = (j+1)*4;
-        Cf(Slice(sR,eR),Slice(sC,eC)) = cvec_sx;
-    }
+    Eigen::MatrixXd Fc_mat;
+    Fc_mat = Eigen::MatrixXd::Zero(12,16);
+    Fc_mat = obj_->getFrictionConeMatrix();
+    SX Cf_sx = SX::zeros(12, 16);
+    Cf_sx = eigen_to_sx(Fc_mat);    
     
     // decision variables
-    auto x = SX::sym("x", N); //[x_ddot, x_dot, x, F]
+    auto x = SX::sym("x", n); //[x_ddot, x_dot, x, F, lambda]
     
     // Variable bounds
     std::vector<double> lbx, ubx;
@@ -290,35 +312,205 @@ Eigen::VectorXd KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_desObjPos,
     // Constraint bounds
     std::vector<double> lbg, ubg;
     
-    // Weight matrices
-    auto Fw_mat = SX::eye(6)*SX((1,1,100,100,100,100));
-    auto acc_wt_mat = SX::eye(6)*SX((10,10,10,1,1,1));
+    // Initial Values
+    std::vector<double> x0;
     
-    auto tau = mtimes(s_Jobj_sx, x(Slice(18,24)));
+    // Weight matrices
+    auto Fw_mat = SX::eye(7)*1000;
+    auto a_Wmat = SX::eye(6)*SX((1e4,1e4,1e4,1e4,1e4,1e4));
+    auto v_Wmat = SX::eye(6)*SX((1e5,1e5,1e5,1e5,1e5,1e5));
+    auto p_Wmat = SX::eye(6)*SX((1e5,1e5,1e5,1e5,1e5,1e5));
+    
+    auto tau = mtimes(s_Jobj_sx.T(), eigen_to_sx(s_F)-x(Slice(18,24)));
     auto acc_err = eigen_to_sx(_desObjAcc) - x(Slice(0,6));
     auto vel_err = eigen_to_sx(_desObjVel) - x(Slice(6,12));
     auto pos_err = eigen_to_sx(_desObjPos) - x(Slice(12,18));
     
-    cost_func = mtimes(mtimes(tau.T(),Fw_mat),tau) +  mtimes(mtimes(acc_err.T(),acc_wt_mat),acc_err) + mtimes(mtimes(vel_err.T(),acc_wt_mat),vel_err) + mtimes(mtimes(pos_err.T(),acc_wt_mat),pos_err);
+    cost_func = mtimes(mtimes(tau.T(),Fw_mat),tau) +  mtimes(mtimes(acc_err.T(),a_Wmat),acc_err) + mtimes(mtimes(vel_err.T(),v_Wmat),vel_err) + mtimes(mtimes(pos_err.T(),p_Wmat),pos_err);
+//     std::cout<<"works till cost_func !!!"<<std::endl;
     
-    // Optimal acceleration
-    Eigen::Matrix<double,6,1> objVel = toEigen(obj_->getSpatialVelocity());
-    Eigen::Matrix<double,6,1> objPos;
-    objPos.block(0,0,3,1) = toEigen(obj_->getFrame().p);
-    objPos.block(3,0,3,1) = rotMtoEigen(obj_->getFrame().M);
-    SX opt_acc = x(Slice(0,6)) + Kp*(x(Slice(6,12)) - eigen_to_sx(objVel)) + 
-                 Kd*(x(Slice(12,18)) - eigen_to_sx(objPos));
+    // Unified Dynamics Constraint
+    SX ort_err = SX::zeros(3,1);
+    SX eul_cur = SX::zeros(3,1);
+    SX eul_opt = SX::zeros(3,1);
+    eul_cur(0) = cur_pose(3); eul_cur(1) = cur_pose(4); eul_cur(2) = cur_pose(5);
+    eul_opt(0) = x(15); eul_opt(1) = x(16); eul_opt(2) = x(17);
+    ort_err = compute_ort_error_sx(eul_opt, eul_cur);
+
+    SX opt_acc = SX::zeros(6,1);
+    opt_acc(Slice(0,3)) = x(Slice(0,3)) + Kd*(x(Slice(6,9)) - eigen_to_sx(cur_twist)(Slice(0,3))) + 
+                          Kp*(x(Slice(12,15)) - eigen_to_sx(cur_pose)(Slice(0,3)));
+    opt_acc(Slice(3,6)) = x(Slice(3,6)) + ort_kd*(x(Slice(9,12)) - eigen_to_sx(cur_twist)(Slice(3,6))) + 
+                          ort_kp*(ort_err);
                  
-    Eigen::MatrixXd tot_MassMat;
-    tot_MassMat = A + M_obj;
-    SX tot_oscF = mtimes(eigen_to_sx(tot_MassMat), opt_acc) + nonlin_terms;
-    g.push_back(mtimes(eigen_to_sx(tot_MassMat), opt_acc) + nonlin_terms - x(Slice(0,6)));
+    g.push_back((mtimes((A_sx+Mobj_sx), opt_acc) + nonlin_terms) - x(Slice(18,24)));
     
-    // Robot OSC force
-    Eigen::MatrixXd rob_inertia;
-    SX rob_oscF = mtimes(eigen_to_sx(rob_inertia), opt_acc) + eigen_to_sx(C) + eigen_to_sx(G);
+    // Friction force constraint
+    SX F_rob = mtimes(A_sx, opt_acc) + eigen_to_sx(C) + eigen_to_sx(G); 
+    SX Fc_sx = mtimes(Cf_sx,x(Slice(24,40)));
+    g.push_back(mtimes(Gr_inv_sx,mtimes(adjM_inv_sx, (x(Slice(18,24)) - F_rob)))-Fc_sx);
+    SX Fc_z = SX::zeros(4,1);
+    Fc_z(0) = Fc_sx(2); Fc_z(1) = Fc_sx(5); Fc_z(2) = Fc_sx(8); Fc_z(3) = Fc_sx(11);
+    g.push_back(mtimes(SX::eye(4),Fc_z));
     
-    g.push_back(mtimes(mtimes(s_Jcon,Cf),mtimes(s_Jobj_sx.T(),tot_oscF - rob_oscF)));*/
+    // Joint Torque constraint
+    g.push_back(mtimes(s_Jobj_sx.T(), x(Slice(18,24))));
+    
+    // Joint Velocity constraint
+    Eigen::MatrixXd s_Jobj_inv;
+    s_Jobj_inv = rightPseudoInverse(s_Jobj);
+    g.push_back(mtimes(eigen_to_sx(s_Jobj_inv),x(Slice(6,12))));
+    
+    // Constraint limits
+    for(unsigned int ii=0; ii<36; ii++)
+    {
+        if(ii<6)
+        {
+         lbg.push_back(0.0);
+         ubg.push_back(0.0);
+        }
+        else if((ii>=6)&&(ii<18))
+        {
+         lbg.push_back(0.0);
+         ubg.push_back(0.0);
+        }
+        else if((ii>=18)&&(ii<22))
+        {
+         lbg.push_back(0.0);
+         ubg.push_back(inf);
+        }
+        else if((ii>=22)&&(ii<29))
+        {
+         lbg.push_back(-100.0);
+         ubg.push_back(100.0);
+        }
+        else
+        {
+         lbg.push_back(-10.0);
+         ubg.push_back(10.0);
+        }
+    }
+//     std::cout<<"total constraints: "<<g.size()<<std::endl;
+//     std::cout<<"all constraints added!!!"<<std::endl;
+    // Variable limits
+    for(unsigned int jj=0; jj<n; jj++)
+    {
+        if(jj<3)
+        {
+            lbx.push_back(-20.0);
+            ubx.push_back(20.0);
+            x0.push_back(_desObjAcc(jj));
+        }
+        else if((jj>=3)&&(jj<6))
+        {
+            lbx.push_back(-50.0);
+            ubx.push_back(50.0);
+            x0.push_back(_desObjAcc(jj));
+        }
+        else if((jj>=6)&&(jj<9))
+        {
+            lbx.push_back(-20.0);
+            ubx.push_back(20.0);
+            x0.push_back(_desObjVel(jj-6));
+        }
+        else if((jj>=9)&&(jj<12))
+        {
+            lbx.push_back(-10.0);
+            ubx.push_back(10.0);
+            x0.push_back(_desObjVel(jj-6));
+        }
+        else if((jj>=12)&&(jj<15))
+        {
+            lbx.push_back(-1.5);
+            ubx.push_back(1.5);
+            x0.push_back(_desObjPos(jj-12));
+        }
+        else if((jj>=15)&&(jj<18))
+        {
+            lbx.push_back(-1.25);
+            ubx.push_back(1.25);
+            x0.push_back(_desObjPos(jj-12));
+        }
+        else if((jj>=18)&&(jj<24))
+        {
+            lbx.push_back(-75.0);
+            ubx.push_back(75.0);
+            x0.push_back(s_F(jj-18));
+        }
+        else
+        {
+            lbx.push_back(0.0);
+            ubx.push_back(inf);
+            x0.push_back(lambda(jj-24));
+        }
+    }
+    lbx[5] = lbx[11] = lbx[17] = ubx[5] = ubx[11] = ubx[17] = 0.0;
+    
+
+    // Solver Construction
+    // Formulate QP
+    SXDict qp = {{"x", x}, {"f", cost_func}, {"g", vertcat(g)}};
+    
+    // Solver specific options
+    Dict solver_options;
+    solver_options["sparse"] = true;
+    //solver_options["schur"] = schur;
+    solver_options["print_time"] = false;
+    solver_options["printLevel"] = "low";
+//     solver_options["error_on_fail"] = false;
+    
+    // Create solver instance
+    Function solver = qpsol("solver", "qpoases", qp, solver_options);
+    
+    DMDict arg = {{"lbx", lbx},
+                  {"ubx", ubx},
+                  {"lbg", lbg},
+                  {"ubg", ubg},
+                  {"x0", x0}};
+    std::cout<<"solver struct constructed !!!"<<std::endl;
+    DMDict res = solver(arg);
+    std::cout<<"solver works!!!"<<std::endl;
+    DM x_opt = res["x"];
+    DM g_opt = res["g"];
+    double f_opt(res["f"]);
+    std::vector<double>X_opt(res["x"]);
+    std::cout << "f_opt = " << f_opt << std::endl;
+//     std::cout << "x_opt: " << x_opt << std::endl;
+//     std::cout << "g_opt: " << g_opt << std::endl;
+    Eigen::Matrix<double, 40, 1>x_eigen;
+    for(int k=0; k<40; k++)
+    {
+        x_eigen(k) = X_opt[k];
+    }
+    
+//     std::cout<<"opt_acc: "<<x_eigen.segment(0,6).transpose()<<std::endl;
+//     std::cout<<"des_acc: "<<_desObjAcc.transpose()<<std::endl;
+//     std::cout<<"opt_vel: "<<x_eigen.segment(6,6).transpose()<<std::endl;
+//     std::cout<<"des_vel: "<<_desObjVel.transpose()<<std::endl;
+//     std::cout<<"opt_pos: "<<x_eigen.segment(12,6).transpose()<<std::endl;
+//     std::cout<<"des_pos: "<<_desObjPos.transpose()<<std::endl;
+//     std::cout<<"opt_force: "<<x_eigen.segment(18,6).transpose()<<std::endl;
+//     std::cout<<"opt_lambda: "<<x_eigen.segment(24,16).transpose()<<std::endl;
+    
+    // Check the solution
+    eul_opt = x_opt(Slice(15,18)); 
+    ort_err = compute_ort_error_sx(eul_opt, eul_cur);
+    SX xd = SX::zeros(n,1);
+    xd = x_opt;
+    
+    opt_acc(Slice(0,3)) = xd(Slice(0,3)) + Kd*(xd(Slice(6,9)) - eigen_to_sx(cur_twist)(Slice(0,3))) + 
+                          Kp*(xd(Slice(12,15)) - eigen_to_sx(cur_pose)(Slice(0,3)));
+    opt_acc(Slice(3,6)) = xd(Slice(3,6)) + ort_kd*(xd(Slice(9,12)) - eigen_to_sx(cur_twist)(Slice(3,6))) + 
+                          ort_kp*(ort_err);
+    pos_err = eigen_to_sx(_desObjPos) - xd(Slice(12,18)); 
+    std::cout<<"pos_cost: "<<mtimes(mtimes(pos_err.T(),p_Wmat),pos_err)<<std::endl;
+    std::cout<<"acc_req: "<<acc_req.transpose()<<std::endl;
+    std::cout<<"qp acc: "<<opt_acc<<std::endl;
+//     std::cout<<"qp force: "<<(mtimes((A_sx+Mobj_sx), opt_acc) + nonlin_terms)<<std::endl;
+    
+    s_F = x_eigen.segment(18,6);*/
+    osc_tau.setZero(7);
+    osc_tau = s_Jobj.transpose()*(s_F) + osc_Ns*tau_null;
     
     std::cout<<"OSC tau: "<< osc_tau.transpose()<<std::endl;
     return osc_tau;

@@ -211,6 +211,12 @@ void robot_control_balancing_mod::testCasadi()
     auto solver_out = solver(solver_in);
     std::cout<<"Output form Casadi: "<<std::endl;
     std::cout<<solver_out["x"]<<std::endl;
+    SX temp = SX::eye(3);
+    temp(0,0) = 0.1; temp(2,1) = -0.3; temp(1,2) = 9.3;
+    std::cout<<"temp(:,2): "<<temp(Slice(0,3),Slice(1,2));
+    SX v4 = SX::zeros(4,1);
+    v4(0) = 1; v4(1) = 2; v4(2) = 3; v4(3) = 4;  
+    std::cout<<mtimes(SX::eye(4), v4)<<std::endl;
 }
 
 void robot_control_balancing_mod::test_quat_quintic_planner()
@@ -444,7 +450,7 @@ void robot_control_balancing_mod::set_TargetPos(Vector3d &_rel_tgt_pos)
     obj_initial_pos << init_cart_pose.p.x(), init_cart_pose.p.y(), init_cart_pose.p.z(); 
     std::cout<<"initial pos: "<<obj_initial_pos.transpose()<<std::endl;
     //Eigen::Vector3d init_position(init_cart_pose.p.data);
-
+    
     // Final object frame
     obj_target_pos << init_cart_pose.p.x()+_rel_tgt_pos(0), init_cart_pose.p.y()+_rel_tgt_pos(1), init_cart_pose.p.z()+_rel_tgt_pos(2);
     std::cout<<"target pos: "<<obj_target_pos.transpose()<<std::endl;
@@ -665,9 +671,9 @@ void robot_control_balancing_mod::compute_Tau(double &_Kp, double &_Kd, const ch
     if(controller_type=="SHARED_CNTRL")
     {    
         
-        //std::cout<<"Using shared control !!!"<<std::endl;
-        //tau = robCtrlr.sharedCntr(des_pose, des_cart_vel, des_cart_acc, _Kp, _Kd, obj_data);
-        //std::cout<<"tau (shared): "<<tau.transpose()<<std::endl;         
+//         std::cout<<"Using shared control !!!"<<std::endl;
+//         tau = robCtrlr.sharedCntr(des_pose, des_cart_vel, des_cart_acc, _Kp, _Kd, obj_data);
+//         std::cout<<"tau (shared): "<<tau.transpose()<<std::endl;         
         tau = robCtrlr.oscCtrl(pose_d,twist_d,acc_d,_Kp,_Kd,obj_data);
     }
     else if(controller_type=="INVD_CNTRL")
@@ -739,6 +745,7 @@ void robot_control_balancing_mod::get_obj_data(Eigen::Matrix<double, 4, 6> &_obj
      obj_state_msg.s_fb[i] = _obj_data(1,i);
      obj_state_msg.b_fb_opt[i] = _obj_data(2,i);
      obj_state_msg.acc[i] = _obj_data(3,i);
+     obj_state_msg.ctrl_acc[i] = _obj_data(3,i);
     }
 }
 
@@ -756,21 +763,28 @@ void robot_control_balancing_mod::pub_obj_state()
     obj_velV = toEigen(objTwist_s);
     s_linVel_norm = obj_velV.head(3).norm();
     s_angVel_norm = obj_velV.tail(3).norm();
-    std::cout<<"linVel_norm: "<<s_linVel_norm<<std::endl;
-    std::cout<<"angVel_norm: "<<s_angVel_norm<<std::endl;
+//     std::cout<<"linVel_norm: "<<s_linVel_norm<<std::endl;
+//     std::cout<<"angVel_norm: "<<s_angVel_norm<<std::endl;
     for(unsigned int k=0; k<6; k++)
+    {
         obj_state_msg.twist[k] = obj_velV(k);
-    
+        obj_state_msg.des_pose[k] = pose_d(k);
+        obj_state_msg.des_twist[k] = twist_d(k);
+        obj_state_msg.des_acc[k] = acc_d(k);
+    }
+    obj_state_msg.dt = dt;
     std::vector<KDL::Wrench> objW = obj_mod.getContactsWrenches();
     
-    Vector3d obj_pos;
-    obj_pos << objF.p.x(), objF.p.y(), objF.p.z(); 
+    Vector3d obj_pos_est, obj_pos_act;
+    obj_pos_est << objF.p.x(), objF.p.y(), objF.p.z();
+    obj_pos_act << obj_pos[0], obj_pos[1], obj_pos[2];
+    std::cout<<"obj slip: "<<(obj_pos_est-obj_pos_act).norm()<<std::endl;
     //std::cout<<"obj pos: "<< obj_pos.transpose()<<std::endl;
     //std::cout<<"obj ort: "<< r<<", "<<p<<", "<<y<<std::endl;
     
     for(unsigned int j=0; j<3; j++)
     {
-        obj_state_msg.pose[j] = obj_pos[j];
+        obj_state_msg.pose[j] = obj_pos_est[j];
     }
     obj_state_msg.pose[3] = r; obj_state_msg.pose[4] = p; obj_state_msg.pose[5] = y; 
     
