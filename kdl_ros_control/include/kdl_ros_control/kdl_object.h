@@ -57,10 +57,12 @@ public:
     std::vector<Contact> getContacts() const;
     std::vector<KDL::Wrench> getContactsWrenches() const;
     Eigen::Matrix<double, 6, 12> getGraspMatrix() const;
+    Eigen::Matrix<double,12,6> getGraspMatrixInverse() const;
     Eigen::Matrix<double, 3, 12> getGraspMatrixOri() const;
     Eigen::Matrix<double, 3, 3> getInertia() const;
     Eigen::Matrix<double, 6, 6> getMassMatrix() const;
     Eigen::Matrix<double, 12, 16> getFrictionConeMatrix() const;
+    Eigen::Matrix<double,16,12> getFricConeMatrixInverse() const;
 
     void setFrame(const KDL::Frame &value);
     void setBodyWrench(const KDL::Wrench &value);
@@ -81,6 +83,7 @@ public:
     KDL::Wrench computeID();
     KDL::Twist computeFD(const KDL::Wrench &Fb) const;
     KDL::Wrench computeID_spatial();
+    KDL::Wrench computeN_spatial();
     casadi::SX compute_coriolis_SX(casadi::SX &_sV);
     casadi::SX compute_gravity_SX(casadi::SX &_rotM);
 
@@ -100,8 +103,10 @@ private:
     Eigen::Matrix<double,3,3> I_;
     Eigen::Matrix<double,6,6> massMatrix;
     Eigen::Matrix<double,6,12> G_;
+    Eigen::Matrix<double,12,6> G_inv_;
     Eigen::Matrix<double,3,12> Go_;
     Eigen::Matrix<double,12,16> Fc_mat_;
+    Eigen::Matrix<double,16,12> Fc_mat_inv_;
     std::vector<Contact> contacts_;
 };
 

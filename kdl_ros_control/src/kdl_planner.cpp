@@ -247,7 +247,7 @@ void QuinticPlanner::get_acc_limits(std::vector<Eigen::Vector3d>& _acc_limits,  
 {
     for(unsigned int ii=0; ii<acc_limits.size(); ii++)
     {
-        _acc_limits.push_back(acc_limits[ii]*2.25);        
+        _acc_limits.push_back(acc_limits[ii]*1.25);        
     }
     
     for(unsigned int ii=0; ii<time_acc_limits.size(); ii++)
@@ -348,6 +348,7 @@ void QuatQuinticPlan::quat_plan_interp(double& _t_k, double& _t_k_p1,
                           quinticOrt[traj_i].q_k_p1, 
                           quinticOrt[traj_i].qd_k_p1, 
                           quinticOrt[traj_i].qdd_k_p1);
+    
     compute_w_derivatives(quinticOrt[traj_i].q_k_p1, 
                           quinticOrt[traj_i].qd_k_p1, 
                           quinticOrt[traj_i].qdd_k_p1);
@@ -475,10 +476,15 @@ void QuatQuinticPlan::compute_w_derivatives(Vector4d& _q, Vector4d& _qd, Vector4
     Vector4d q_inv, qd_q_inv;
     q_inv = quat_inv(_q);
     qd_q_inv = quat_multiply(_qd, q_inv);
-    
+//     std::cout<<"qd: "<<_qd.transpose()<<std::endl;
+//     std::cout<<"qdd: "<<_qdd.transpose()<<std::endl;
+//     std::cout<<"q_inv: "<<q_inv.transpose()<<std::endl;
+//     std::cout<<"qd_q_inv: "<<qd_q_inv.transpose()<<std::endl;
     Vector4d temp;
+    temp.setZero();
     temp = 2*qd_q_inv;
     Eigen::Vector3d w;
+    w.setZero();
     quinticOrt[traj_i].w_k_p1 = temp.tail(3);
     temp = 2*quat_multiply(_qdd, q_inv) - 2*quat_multiply(qd_q_inv,qd_q_inv);
     quinticOrt[traj_i].wd_k_p1 = temp.tail(3);

@@ -7,10 +7,14 @@
 #include <kdl/chainiksolvervel_pinv.hpp>
 #include <kdl/chainjnttojacsolver.hpp>
 #include <kdl/chainfksolver.hpp>
+// #include <kdl/chainiksolver.hpp>
+#include <kdl/chainiksolverpos_nr.hpp>
+#include <kdl/chainiksolvervel_pinv.hpp>
 #include <kdl/chainfksolverpos_recursive.hpp>
 #include <kdl/chainfksolvervel_recursive.hpp>
 #include <kdl/chainjnttojacdotsolver.hpp>
 #include <kdl/chainidsolver_recursive_newton_euler.hpp>
+#include <kdl/chainfdsolver_recursive_newton_euler.hpp>
 #include <kdl/chainiksolvervel_wdls.hpp>
 #include <kdl/tree.hpp>
 #include <kdl/frames.hpp>
@@ -46,10 +50,12 @@ public:
     Eigen::VectorXd getJntValues();
     Eigen::VectorXd getJntVelocities();
     KDL::ChainIdSolver_RNE* idSolver_;
+    KDL::ChainFdSolver_RNE* fdSolver_;
     Eigen::VectorXd getID(const KDL::JntArray &q,
                           const KDL::JntArray &q_dot,
                           const KDL::JntArray &q_dotdot,
                           const KDL::Wrenches &f_ext);
+    
 
     // end-effector
     KDL::Frame getEEFrame();
@@ -81,12 +87,15 @@ public:
                                       KDL::JntArray &q,
                                       KDL::JntArray &dq,
                                       KDL::JntArray &ddq);
+    
     void getInverseKinematics(KDL::Frame &f,
                               KDL::Twist &twist,
                               KDL::Twist &acc,
                               KDL::JntArray &q,
                               KDL::JntArray &dq,
                               KDL::JntArray &ddq);
+    
+    void set_q_fix(std::vector<double> &_q_ini);
     
     void getInvKin(KDL::Frame &_desObjPos,
                    KDL::Twist &_desObjVel,
@@ -95,6 +104,22 @@ public:
                    Eigen::VectorXd  &_qd_des,
                    Eigen::VectorXd  &_qdd_des,
                    bool &_jpos_fix);
+    
+    void getInvKin_eig(Eigen::Matrix<double,6,1> &_desObjPos,
+                       Eigen::Matrix<double,6,1> &_desObjVel,
+                       Eigen::Matrix<double,6,1> &_desObjAcc,
+                       Eigen::Matrix<double,7,1> &_q_des,
+                       Eigen::Matrix<double,7,1> &_qd_des,
+                       Eigen::Matrix<double,7,1> &_qdd_des,
+                       bool &_jpos_fix,
+                       double &_dt);
+    
+    
+    Eigen::Matrix<double,7,1> getFD(KDL::JntArray &_q,
+                                    KDL::JntArray &_qd,
+                                    const KDL::JntArray &_tau,
+                                    const KDL::Wrenches &_f_ext,
+                                    double &_t, double &_dt);
     
 
 private:
@@ -106,9 +131,12 @@ private:
     KDL::ChainDynParam* dynParam_;
     KDL::ChainJntToJacSolver* jacSol_;
     KDL::ChainFkSolverPos_recursive* fkSol_;
+    KDL::ChainFkSolverPos* fkPosSol_;
     KDL::ChainFkSolverVel_recursive* fkVelSol_;
     KDL::ChainFkSolverAcc* fkAccSol_;
     KDL::ChainJntToJacDotSolver* jntJacDotSol_;
+    KDL::ChainIkSolverPos_NR* ikPosSol_;
+    KDL::ChainIkSolverVel_pinv* ikVelSol_;
 
     // joints
     void updateJnts(std::vector<double> _jnt_values, std::vector<double> _jnt_vel);
@@ -120,6 +148,8 @@ private:
     KDL::JntArray q_min_;
     KDL::JntArray q_max_;
     Eigen::VectorXd q_fix_;
+    KDL::JntArray q_est;
+    KDL::JntArray qd_est;
 
     // end-effector
     KDL::Frame f_F_ee_;             // end-effector frame in flange frame

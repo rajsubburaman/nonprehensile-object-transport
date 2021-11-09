@@ -10,7 +10,7 @@ add_compile_options(-std=c++11)
 ## is used, also find other catkin packages
 find_package(catkin REQUIRED COMPONENTS roscpp rospy std_msgs genmsg eigen_conversions kdl_ros_control kdl_parser)
 find_package(Eigen3 REQUIRED)
-
+find_package(OsqpEigen REQUIRED)
 ## System dependencies are found with CMake's conventions
 # find_package(Boost REQUIRED COMPONENTS system)
 
@@ -156,6 +156,7 @@ target_link_libraries(${PROJECT_NAME}-iiwa_node
   ${KDL_PARSER_LIBRARY}
   #kdl_ros_control  
   ${KDL_ROS_CTRL_LIBRARY}
+  OsqpEigen::OsqpEigen
 )
 
 #############

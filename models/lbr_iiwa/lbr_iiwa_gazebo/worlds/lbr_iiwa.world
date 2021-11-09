@@ -11,6 +11,15 @@
     <include>
       <uri>model://sun</uri>
     </include>
+    
+    <!--include>
+      <uri>model://lbr_iiwa</uri>
+      <name>lbr_iiwa_grav_comp</name>
+      <pose>0 1.57 -1.57 -1.2 1.57 -1.57 0</pose>
+      <plugin name="gravity_compensation" filename="libGravityCompensationPlugin.so">
+        <uri>model://lbr_iiwa</uri>
+      </plugin>
+    </include-->
 
     <!-- Focus camera -->
     <gui fullscreen='0'>

@@ -38,6 +38,14 @@ private:
     Eigen::MatrixXd KI_;
 };
 
+inline KDL::Frame pose_toFrame(Eigen::Matrix<double,6,1> &_pose)
+{
+    KDL::Frame F;
+    F = KDL::Frame(KDL::Rotation::EulerZYX(_pose(5),_pose(4),_pose(3)),
+                   KDL::Vector(_pose(0),_pose(1),_pose(2)));
+    return F;
+}
+
 inline KDL::Vector toKDL(const Eigen::Vector3d& v)
 {
     return KDL::Vector(v[0],v[1],v[2]);
@@ -419,6 +427,58 @@ inline casadi::SX eigen_to_sx(Eigen::VectorXd &_vec)
     return sx_vec;
 }
 
+inline casadi::SX eigen67_to_sx(Eigen::Matrix<double,6,7> &_mat)
+{
+    SX sx_mat = SX::zeros(_mat.rows(),_mat.cols());
+    for(unsigned int i=0; i<_mat.rows(); i++)
+    {
+        for(unsigned int j=0; j<_mat.cols(); j++)
+        {
+            sx_mat(i, j) = _mat(i, j);
+        }
+    }
+    return sx_mat;
+}
+
+inline casadi::SX eigen76_to_sx(Eigen::Matrix<double,7,6> &_mat)
+{
+    SX sx_mat = SX::zeros(_mat.rows(),_mat.cols());
+    for(unsigned int i=0; i<_mat.rows(); i++)
+    {
+        for(unsigned int j=0; j<_mat.cols(); j++)
+        {
+            sx_mat(i, j) = _mat(i, j);
+        }
+    }
+    return sx_mat;
+}
+
+inline casadi::SX eigen1206_to_sx(Eigen::Matrix<double,12,6> &_mat)
+{
+    SX sx_mat = SX::zeros(_mat.rows(),_mat.cols());
+    for(unsigned int i=0; i<_mat.rows(); i++)
+    {
+        for(unsigned int j=0; j<_mat.cols(); j++)
+        {
+            sx_mat(i, j) = _mat(i, j);
+        }
+    }
+    return sx_mat;
+}
+
+inline casadi::SX eigen1216_to_sx(Eigen::Matrix<double,12,16> &_mat)
+{
+    SX sx_mat = SX::zeros(_mat.rows(),_mat.cols());
+    for(unsigned int i=0; i<_mat.rows(); i++)
+    {
+        for(unsigned int j=0; j<_mat.cols(); j++)
+        {
+            sx_mat(i, j) = _mat(i, j);
+        }
+    }
+    return sx_mat;
+}
+
 inline casadi::SX rpy_rotM_SX(casadi::SX &_r, casadi::SX &_p, casadi::SX &_y)
 {    
     auto Rx = casadi::SX::eye(3);
@@ -517,6 +577,8 @@ inline double quat_norm(Vector4d &_q)
 inline Vector4d quat_conj(Vector4d &_q)
 {
     Vector4d q_c;
+    q_c.setZero();
+    q_c = _q;
     q_c.tail(3) = -1*_q.tail(3);
     return q_c;
 }
@@ -587,7 +649,7 @@ inline void computer_pos_ort_errors(const Eigen::Matrix<double, 6,1> &_des_pose,
 //     std::cout<<"eul_i: "<<eul_i.transpose()<<std::endl;
 //     std::cout<<"ort_err(eul): "<<computeOrientationError(Rd, Ri).transpose()<<std::endl;
 //     std::cout<<"ort_err(quat): "<<compute_quat_err(q_des, q).transpose()<<std::endl;
-    _pose_err << computeLinearError(_des_pose.head(3),_cur_pose.head(3)), -1*computeOrientationError(Rd, Ri);
+    _pose_err << computeLinearError(_des_pose.head(3),_cur_pose.head(3)), compute_quat_err(q_des, q);
     _twist_err << computeLinearError(_des_twist.head(3),_cur_twist.head(3)), computeLinearError(_des_twist.tail(3),_cur_twist.tail(3));
 }
 

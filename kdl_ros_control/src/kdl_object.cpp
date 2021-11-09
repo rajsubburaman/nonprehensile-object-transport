@@ -141,6 +141,11 @@ KDLObject::KDLObject(double &m, Eigen::Matrix3d &I, std::vector<KDL::Frame> &c, 
         Fc_mat_.block(sR,sC,3,4) = Fc_hat;
     }    
     
+    G_inv_.setZero();
+    G_inv_ = rightPseudoInverse(G_);
+    Fc_mat_inv_.setZero();
+    Fc_mat_inv_ = rightPseudoInverse(Fc_mat_);
+    
     std::cout << "Object created " << std::endl;
     std::cout << "Grasp matrix: " << std::endl;
     std::cout << G_ << std::endl;
@@ -596,6 +601,11 @@ Eigen::Matrix<double,12,16> KDLObject::getFrictionConeMatrix() const
     return Fc_mat_;
 }
 
+Eigen::Matrix<double,16,12> KDLObject::getFricConeMatrixInverse() const
+{
+    return Fc_mat_inv_;
+}
+
 KDL::Wrench KDLObject::computeID()
 {
     KDL::Wrench Fb;
@@ -644,6 +654,18 @@ KDL::Wrench KDLObject::computeID_spatial()
     
 }
 
+KDL::Wrench KDLObject::computeN_spatial()
+{
+    KDL::Wrench sN;
+    Eigen::Matrix<double,6,1> Gravity;
+    
+    KDL::Rotation R = getFrame().M;
+    Gravity << mass_*toEigen(R)*g_, 0.0, 0.0, 0.0;
+    sN = toKDLWrench(Gravity);
+    
+    return sN;
+}
+
 casadi::SX KDLObject::compute_coriolis_SX(casadi::SX &_sV)
 {
     SX C = SX::zeros(6,1);
@@ -686,6 +708,11 @@ void KDLObject::computeContactVelocities(KDL::Twist &V_b)
 Eigen::Matrix<double, 6, 12> KDLObject::getGraspMatrix() const
 {
     return G_;
+}
+
+Eigen::Matrix<double,12,6> KDLObject::getGraspMatrixInverse() const
+{
+    return G_inv_;
 }
 
 Eigen::Matrix<double, 3, 12> KDLObject::getGraspMatrixOri() const

@@ -37,14 +37,18 @@ KDLRobot::KDLRobot(KDL::Tree &robot_tree)
     jntJacDotSol_ = new KDL::ChainJntToJacDotSolver(chain_);
     fkSol_ = new KDL::ChainFkSolverPos_recursive(chain_);
     fkVelSol_ = new KDL::ChainFkSolverVel_recursive(chain_);
+    ikVelSol_ = new KDL::ChainIkSolverVel_pinv(chain_);
+    ikPosSol_ = new KDL::ChainIkSolverPos_NR(chain_,*fkSol_,*ikVelSol_);
     idSolver_ = new KDL::ChainIdSolver_RNE(chain_,KDL::Vector(0,0,-9.81));
+    fdSolver_ = new KDL::ChainFdSolver_RNE(chain_,KDL::Vector(0,0,-9.81));
     jsim_.resize(n_);
     grav_.resize(n_);
     q_min_.data.resize(n_);
     q_max_.data.resize(n_);
     q_min_.data << -2.96,-2.09,-2.96,-2.09,-2.96,-2.09,-2.96; //-2*M_PI,-2*M_PI;//
     q_max_.data <<  2.96,2.09,2.96,2.09,2.96,2.09,2.96; //2*M_PI, 2*M_PI;
-    
+    q_est.data.resize(n_);
+    qd_est.data.resize(n_);
     q_fix_ = Eigen::VectorXd::Zero(n_,1);
 }
 
@@ -242,6 +246,43 @@ Eigen::VectorXd KDLRobot::getID(const KDL::JntArray &q,
     return t;
 }
 
+Eigen::Matrix<double,7,1> KDLRobot::getFD(KDL::JntArray &_q,
+                                          KDL::JntArray &_qd,
+                                          const KDL::JntArray &_tau,
+                                          const KDL::Wrenches &_f_ext,
+                                          double &_t, double &_dt)
+{
+    Eigen::Matrix<double,7,1> qdd;
+    KDL::JntArray qdd_kdl(chain_.getNrOfJoints());
+    /*std::cout<<"No problem here!!"<<std::endl;
+    int r = fdSolver_->CartToJnt(_q,_qd,_tau,_f_ext,qdd_kdl);
+    std::cout<<"problem here!!!"<<std::endl;
+    qdd = qdd_kdl.data;*/
+    
+    // FD Integrator
+    KDL::JntArray q_temp(chain_.getNrOfJoints());
+    KDL::JntArray q_dot_temp(chain_.getNrOfJoints());
+    KDL::JntArray q(chain_.getNrOfJoints());
+    KDL::JntArray qd(chain_.getNrOfJoints());
+    KDL::JntArray tau(chain_.getNrOfJoints());
+    q.data = getJntValues();
+    qd.data = getJntVelocities();
+    tau = _tau;
+    std::vector<KDL::Wrench> f_ext;
+    for(unsigned int j=0; j<_f_ext.size(); j++)
+    {
+        f_ext.push_back(_f_ext[j]);
+    }
+    fdSolver_->RK4Integrator(n_,_t, _dt, q, qd, tau, f_ext, *fdSolver_, 
+                             qdd_kdl, _q, _qd, q_temp, q_dot_temp);
+    _q = q;
+    _qd = qd;
+    qdd = qdd_kdl.data;
+
+    
+    return qdd;
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 //                              END-EFFECTOR                                  //
 ////////////////////////////////////////////////////////////////////////////////
@@ -368,6 +409,15 @@ KDL::Jacobian KDLRobot::getObjBodyJacDot() const
     return b_J_dot_obj_;
 }
 
+void KDLRobot::set_q_fix(std::vector<double> &_q_ini)
+{
+    q_fix_.setZero(7);
+    for(unsigned int j=0; j<7; j++)
+    {
+        q_fix_(j) = _q_ini[j];
+    }
+}
+
 void KDLRobot::getInvKin(KDL::Frame &_desObjPos,
                          KDL::Twist &_desObjVel,
                          KDL::Twist &_desObjAcc,
@@ -379,6 +429,9 @@ void KDLRobot::getInvKin(KDL::Frame &_desObjPos,
     KDL::Jacobian Jobj_dot = getObjJacDot();
     
     double dt = 0.002;
+    KDL::JntArray q_in(n_);
+    KDL::JntArray q_out(n_);
+    
     
     _qd_des = rightPseudoInverse(Jobj.data)*toEigen(_desObjVel);
     _qdd_des = rightPseudoInverse(Jobj.data)*(toEigen(_desObjAcc)-(Jobj_dot.data*_qd_des));
@@ -387,10 +440,46 @@ void KDLRobot::getInvKin(KDL::Frame &_desObjPos,
     else
         _q_des = q_fix_ + dt*(Eigen::Matrix<double,7,7>::Identity())*_qd_des; 
     q_fix_ = _q_des;
-    
+    q_in.data = _q_des;
+    int r = ikPosSol_->CartToJnt(q_in,_desObjPos,q_out);
     std::cout<<"_q_des: "<<_q_des.transpose()<<std::endl;
+    std::cout<<"q_out: "<<q_out.data.transpose()<<std::endl;
     std::cout<<"_qd_des: "<<_qd_des.transpose()<<std::endl;
     std::cout<<"_qdd_des: "<<_qdd_des.transpose()<<std::endl;
 }
 
-
+void KDLRobot::getInvKin_eig(Eigen::Matrix<double,6,1> &_desObjPos,
+                             Eigen::Matrix<double,6,1> &_desObjVel,
+                             Eigen::Matrix<double,6,1> &_desObjAcc,
+                             Eigen::Matrix<double,7,1> &_q_des,
+                             Eigen::Matrix<double,7,1> &_qd_des,
+                             Eigen::Matrix<double,7,1> &_qdd_des,
+                             bool &_jpos_fix,
+                             double &_dt)
+{
+    Eigen::Matrix<double, 6,7> s_Jobj, s_Jobj_dot;
+    Eigen::Matrix<double, 7,6> s_Jobj_inv;
+    
+    s_Jobj = getObjJac().data;
+    s_Jobj_dot = getObjJacDot().data;
+    
+    s_Jobj_inv = rightPseudoInverse(s_Jobj);
+    
+    _qd_des = s_Jobj_inv*_desObjVel;
+    _qdd_des = s_Jobj_inv*(_desObjAcc - (s_Jobj_dot*_qd_des));
+    
+    KDL::Frame objF = pose_toFrame(_desObjPos);
+    KDL::JntArray q_in(n_);
+    KDL::JntArray q_out(n_);
+    
+    if(!_jpos_fix)
+        _q_des = getJntValues() + _dt*_qd_des;
+    else
+        _q_des = q_fix_ + _dt*_qd_des;
+    
+    q_in.data = _q_des;
+    int r = ikPosSol_->CartToJnt(q_in,objF,q_out);
+    _q_des = q_out.data;
+    
+    q_fix_ = _q_des;    
+}
