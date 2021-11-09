@@ -8,9 +8,11 @@ add_compile_options(-std=c++11)
 ## Find catkin macros and libraries
 ## if COMPONENTS list like find_package(catkin REQUIRED COMPONENTS xyz)
 ## is used, also find other catkin packages
-find_package(catkin REQUIRED COMPONENTS roscpp rospy std_msgs genmsg message_generation eigen_conversions kdl_ros_control kdl_parser)
+find_package(catkin REQUIRED COMPONENTS roscpp rospy std_msgs genmsg message_generation
+custom_msg eigen_conversions kdl_ros_control kdl_parser)
 find_package(Eigen3 REQUIRED)
 find_package(CASADI REQUIRED)
+find_package(OsqpEigen REQUIRED)
 
 ## System dependencies are found with CMake's conventions
 # find_package(Boost REQUIRED COMPONENTS system)
@@ -49,7 +51,6 @@ find_package(CASADI REQUIRED)
  add_message_files(
    FILES
    ObjState.msg
-#   Message2.msg
  )
 
 ## Generate services in the 'srv' folder
@@ -119,6 +120,7 @@ include_directories(
  include
  ${EIGEN3_INCLUDE_DIRS}
  ${CASADI_INCLUDE_DIR}
+ #${OSQP_CPP_INCLUDE_DIR}
  ${catkin_INCLUDE_DIRS}
  ${kdl_ros_control_INCLUDE_DIRS}
  ${KDL_PARSER_INCLUDE_DIR}
@@ -156,9 +158,11 @@ target_link_libraries(${PROJECT_NAME}_iiwa_node
   #orocos-kdl #this was uncommented don't know why this is included here
   #kdl_parser
   ${CASADI_LIBRARY}
+  #${OSQP_CPP_LIBRARY}
   ${KDL_PARSER_LIBRARY}
   #kdl_ros_control  
   ${KDL_ROS_CTRL_LIBRARY}
+  OsqpEigen::OsqpEigen
 )
 
 #############

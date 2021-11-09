@@ -18,6 +18,7 @@
 #include "kdl_ros_control/kdl_planner.h"
 #include "kdl_parser/kdl_parser.hpp"
 #include "kdl_ros_control/utils.h"
+#include <OsqpEigen/OsqpEigen.h>
 
 /*#include <urdf/model.h>
 #include <rbdl/rbdl_config.h>
@@ -37,9 +38,10 @@
 
 #include <robot_control_balancing/PosCmd.h>
 #include <robot_control_balancing/ObjState.h>
-
+#include <custom_msg/FfwdCmd.h>
 
 typedef Eigen::Matrix<double,4,1> Vector4d;
+typedef Eigen::Triplet<double> T;
 //using namespace RigidBodyDynamics;
 using namespace Eigen;
 using namespace casadi;
@@ -56,7 +58,7 @@ private:
     // Publishers
     ros::Publisher joint1_effort_pub, joint2_effort_pub, joint3_effort_pub,
                    joint4_effort_pub, joint5_effort_pub, joint6_effort_pub,
-                   joint7_effort_pub, obj_state_pub;
+                   joint7_effort_pub, obj_state_pub, ffwd_cmd_pub;
 
     // Services
     ros::ServiceClient obj_set_state_srv, des_pose_set_state_srv, obj_get_dyn_srv, 
@@ -92,7 +94,7 @@ private:
     double ini_time, final_time, current_time;
     double poly_a, poly_b, poly_c;
     double obj_mass, s_linVel_norm, s_angVel_norm;
-    double f_coeff;
+    double f_coeff, quat_h;
     uint32_t execute_pose;
     uint32_t pose;
     unsigned int quat_count;
@@ -111,6 +113,10 @@ private:
     gazebo_msgs::SetLinkState obj_init_state;
     gazebo_msgs::SetModelConfiguration robot_init_config;
     gazebo_msgs::GetLinkProperties obj_dyn_prop;
+    
+    custom_msg::FfwdCmd ffwd_cmd_msg;
+    Eigen::Matrix<double,7,1> q_ffwd, qd_ffwd;
+    Eigen::Matrix<double,7,1> jnt_tau;
 
 public:
 
@@ -150,6 +156,8 @@ public:
     void testCasadi();
     
     void test_quat_quintic_planner();
+    
+    void test_osqp_solver();
     
     double compute_tilting_angle(double &_acc_est);
 
@@ -195,7 +203,9 @@ public:
     
     void pub_Tau(const char *ctrl_mode);
     
-    void get_obj_data(Eigen::Matrix<double, 4, 6> &_obj_data);
+    void pub_ffwd_cmd();
+    
+    void get_obj_data(Eigen::Matrix<double, 4, 6> &_obj_data,Eigen::Matrix<double, 5,7> &_ffwd_data);
     
     void pub_obj_state();
 

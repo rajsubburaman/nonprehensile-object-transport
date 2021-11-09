@@ -97,7 +97,7 @@ int main(int argc, char **argv)
     robotCtrlBalMod->Init();
     
     // Rate
-    ros::Rate loop_rate(500);
+    ros::Rate loop_rate(350);
     
     /*// Subscribers
     ros::Subscriber joint_state_sub = n.subscribe("/lbr_iiwa/joint_states", 1, jointStateCallback);
@@ -307,7 +307,7 @@ int main(int argc, char **argv)
     
 
     // Gains
-    double Kp = 50.0, Kd = sqrt(Kp);
+    double Kp = 50.0, Kd = sqrt(Kp)*1.25;
 
     /*gazebo_msgs::SetLinkState obj_current_state = obj_init_state;
     KDL::Vector obj_init_pos(obj_init_state.request.link_state.pose.position.x,
@@ -440,6 +440,7 @@ int main(int argc, char **argv)
                  #endif*/
                 
                 robotCtrlBalMod->pub_Tau("track");
+//                 robotCtrlBalMod->pub_ffwd_cmd();
                 
             }
             else

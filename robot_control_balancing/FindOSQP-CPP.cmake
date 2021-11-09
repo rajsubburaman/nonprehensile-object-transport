@@ -1,0 +1,32 @@
+# Searches for OSQP_CPP includes and library files, including Addons.
+#
+# Sets the variables
+#   OSQP_CPP_FOUND
+#   OSQP_CPP_INCLUDE_DIR
+#   OSQP_CPP_LIBRARY
+
+
+SET (OSQP_CPP_FOUND FALSE)
+
+
+FIND_PATH (OSQP_CPP_INCLUDE_DIR osqp++.h	
+	HINTS
+	$ENV{HOME}/Documents/Softwares/osqp-cpp/include
+	)
+	
+FIND_LIBRARY (OSQP_CPP_LIBRARY NAMES osqp-cpp
+		PATHS
+		$ENV{HOME}/Documents/Softwares/osqp-cpp/build
+		)
+		
+IF (NOT OSQP_CPP_LIBRARY)
+	MESSAGE (ERROR "Could not find OSQP_CPP")
+ENDIF (NOT OSQP_CPP_LIBRARY)
+
+IF (OSQP_CPP_INCLUDE_DIR AND OSQP_CPP_LIBRARY)
+	SET (OSQP_CPP_FOUND TRUE)
+ENDIF (OSQP_CPP_INCLUDE_DIR AND OSQP_CPP_LIBRARY)
+
+IF (OSQP_CPP_FOUND TRUE)
+	MESSAGE(STATUS "Found OSQP_CPP: ${OSQP_CPP_LIBRARY}")
+ENDIF (OSQP_CPP_FOUND)
