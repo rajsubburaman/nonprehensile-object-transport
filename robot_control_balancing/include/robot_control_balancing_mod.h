@@ -205,7 +205,7 @@ public:
     
     void pub_ffwd_cmd();
     
-    void get_obj_data(Eigen::Matrix<double, 4, 6> &_obj_data,Eigen::Matrix<double, 5,7> &_ffwd_data);
+    void get_obj_data(Eigen::Matrix<double, 5, 6> &_obj_data,Eigen::Matrix<double, 5,7> &_ffwd_data);
     
     void pub_obj_state();
 

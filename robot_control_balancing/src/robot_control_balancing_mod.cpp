@@ -650,12 +650,12 @@ void robot_control_balancing_mod::get_desPose_quintic_dt(double &_traj_duration,
         std::cout<<"acc: "<<acc_d.transpose()<<std::endl;
         
     }
-    else if((_t > _traj_duration) && (_t < 1.5*_traj_duration))
+    else if((_t > _traj_duration) && (_t < 1.15*_traj_duration))
     {
         ROS_INFO_STREAM_ONCE("trajectory terminated");
         
     }
-    else if(_t > 1.5*_traj_duration && s_linVel_norm<0.02 && s_angVel_norm<0.02)
+    else if(_t > 1.15*_traj_duration && s_linVel_norm<0.02 && s_angVel_norm<0.02)
     {
         std::cout<<"stops robot motion !!!"<<std::endl;
         traj_plan_ready = false;
@@ -737,7 +737,7 @@ void robot_control_balancing_mod::initialize_controller()
 void robot_control_balancing_mod::compute_Tau(double &_Kp, double &_Kd, const char *ctrl_type)
 {
     start_block("compute_Tau");
-    Eigen::Matrix<double, 4, 6> obj_data;
+    Eigen::Matrix<double, 5, 6> obj_data;
     obj_data.setZero();
     Eigen::Matrix<double, 5, 7>ffwd_data;
     ffwd_data.setZero();
@@ -824,15 +824,15 @@ void robot_control_balancing_mod::pub_ffwd_cmd()
     ffwd_cmd_pub.publish(ffwd_cmd_msg);
 }
 
-void robot_control_balancing_mod::get_obj_data(Eigen::Matrix<double, 4, 6> &_obj_data, Eigen::Matrix<double, 5,7> &_ffwd_data)
+void robot_control_balancing_mod::get_obj_data(Eigen::Matrix<double, 5, 6> &_obj_data, Eigen::Matrix<double, 5,7> &_ffwd_data)
 {
     for(unsigned int i=0; i<_obj_data.cols(); i++)
     {
      obj_state_msg.b_fb[i] = _obj_data(0,i);
      obj_state_msg.s_fb[i] = _obj_data(1,i);
      obj_state_msg.b_fb_opt[i] = _obj_data(2,i);
-     obj_state_msg.acc[i] = _obj_data(3,i);
      obj_state_msg.ctrl_acc[i] = _obj_data(3,i);
+     obj_state_msg.opt_acc[i] = _obj_data(4,i);
     }
     
     for(unsigned int j=0; j<_ffwd_data.cols(); j++)

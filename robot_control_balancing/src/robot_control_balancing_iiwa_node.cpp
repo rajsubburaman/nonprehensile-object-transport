@@ -370,7 +370,7 @@ int main(int argc, char **argv)
                 #endif //USE_SHARED_CNTR
                 
                 #if USE_JNT_ID
-                double Kp = 50;
+                double Kp = 50.0;
                 double Kd = sqrt(Kp);
                 std::cout<<"Using classical inverse dynamics control !!!"<<std::endl;
                 // Cartesian space inverse dynamics control

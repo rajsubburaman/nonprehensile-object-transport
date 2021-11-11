@@ -1,6 +1,5 @@
 float64[6] pose
 float64[6] twist
-float64[6] acc
 uint32 n_con
 float64[] con_force
 float64[6] b_fb
@@ -10,6 +9,7 @@ float64[6] des_pose
 float64[6] des_twist
 float64[6] des_acc
 float64[6] ctrl_acc
+float64[6] opt_acc
 float64[7] jnt_tau
 float64[7] q_act
 float64[7] qd_act

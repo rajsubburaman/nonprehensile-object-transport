@@ -50,7 +50,7 @@ public:
                                       double &Kp, double &Kd, double &_dt,
                                       Eigen::Matrix<double, 7,1> &_q_ffwd,
                                       Eigen::Matrix<double, 7,1> &_qd_ffwd,
-                                      Eigen::Matrix<double, 4, 6> &_obj_data,
+                                      Eigen::Matrix<double, 5, 6> &_obj_data,
                                       Eigen::Matrix<double, 5,7> &_ffwd_data);
 
 private:

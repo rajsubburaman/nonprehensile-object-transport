@@ -440,10 +440,10 @@ void KDLRobot::getInvKin(KDL::Frame &_desObjPos,
     else
         _q_des = q_fix_ + dt*(Eigen::Matrix<double,7,7>::Identity())*_qd_des; 
     q_fix_ = _q_des;
-    q_in.data = _q_des;
-    int r = ikPosSol_->CartToJnt(q_in,_desObjPos,q_out);
+//     q_in.data = _q_des;
+//     int r = ikPosSol_->CartToJnt(q_in,_desObjPos,q_out);
     std::cout<<"_q_des: "<<_q_des.transpose()<<std::endl;
-    std::cout<<"q_out: "<<q_out.data.transpose()<<std::endl;
+//     std::cout<<"q_out: "<<q_out.data.transpose()<<std::endl;
     std::cout<<"_qd_des: "<<_qd_des.transpose()<<std::endl;
     std::cout<<"_qdd_des: "<<_qdd_des.transpose()<<std::endl;
 }
