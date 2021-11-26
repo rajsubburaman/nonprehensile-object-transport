@@ -10,6 +10,7 @@ float64[6] des_twist
 float64[6] des_acc
 float64[6] ctrl_acc
 float64[6] opt_acc
+float64[16] lambda
 float64[7] jnt_tau
 float64[7] q_act
 float64[7] qd_act

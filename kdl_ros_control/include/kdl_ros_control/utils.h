@@ -378,6 +378,55 @@ inline double valueSign(double &_val)
     return sign;
 }
 
+inline double invSign(double &_val)
+{
+    double sign = 1.0;
+    if (_val<0.0)
+        sign = 1.0;
+    else
+        sign = -1.0;
+
+    return sign;
+}
+
+inline std::vector<unsigned int> extract_indices(const Eigen::Matrix<double,16,1>&_vec, const double &_cutoff, const char*_relOp)
+{
+    Eigen::Matrix<bool,16,1> result;
+    std::string Op = _relOp;
+    std::ptrdiff_t k=0;
+    
+    if(Op=="geq")
+    {
+        result = ((_vec.array().abs())>=_cutoff);
+    }
+    else if(Op=="leq")
+    {
+        result = ((_vec.array())<=_cutoff);
+    }
+    else if(Op=="ls")
+    {
+        result = ((_vec.array())<_cutoff);
+    }
+    else
+    {
+        result = ((_vec.array())==_cutoff);
+    }
+
+    double res2=1;
+    std::vector<unsigned int>indices;
+    while(res2==1)
+    {
+        res2 = (result.array()).maxCoeff(&k);
+        result(k)=0;
+        if(res2==1)
+        {
+            indices.push_back(k);
+        }
+
+    }
+    return(indices);
+}
+
 inline casadi::SX eigen_to_sx(Eigen::MatrixXd &_mat)
 {
     casadi::SX sx_mat = casadi::SX::zeros(_mat.rows(), _mat.cols());

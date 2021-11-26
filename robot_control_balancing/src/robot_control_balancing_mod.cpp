@@ -632,9 +632,9 @@ void robot_control_balancing_mod::get_desPose_quintic_dt(double &_traj_duration,
         des_cart_vel = KDL::Twist(toKDL(vel_dt),KDL::Vector::Zero());
         des_cart_acc = KDL::Twist(toKDL(acc_dt),KDL::Vector::Zero());
         
-        std::cout<<"des pos: "<<pos_dt.transpose()<<std::endl;
-        std::cout<<"des vel: "<<vel_dt.transpose()<<std::endl;
-        std::cout<<"des acc: "<<acc_dt.transpose()<<std::endl;
+//         std::cout<<"des pos: "<<pos_dt.transpose()<<std::endl;
+//         std::cout<<"des vel: "<<vel_dt.transpose()<<std::endl;
+//         std::cout<<"des acc: "<<acc_dt.transpose()<<std::endl;
         
         pose_d.head(3) = pos_dt;
         twist_d.head(3) = vel_dt;
@@ -723,9 +723,9 @@ void robot_control_balancing_mod::interp_quintic_ort_traj(double &_t, double &_d
     ort_quintic_traj.quat_plan_interp(t_k, t_k_p1, quat_count, qbar_k_p1, w_k_p1, wd_k_p1, "fixed");
     eul_k_p1 = quat_to_euler(qbar_k_p1);
     quat_count = quat_count + 1;
-    std::cout<<"t_k: "<<t_k<<std::endl;
-    std::cout<<"q_k: "<< qbar_k_p1.transpose()<<std::endl;
-    std::cout<<"eul_ang: "<<eul_k_p1.transpose()<<std::endl;
+//     std::cout<<"t_k: "<<t_k<<std::endl;
+//     std::cout<<"q_k: "<< qbar_k_p1.transpose()<<std::endl;
+//     std::cout<<"eul_ang: "<<eul_k_p1.transpose()<<std::endl;
 }
 
 void robot_control_balancing_mod::initialize_controller()
@@ -739,6 +739,8 @@ void robot_control_balancing_mod::compute_Tau(double &_Kp, double &_Kd, const ch
     start_block("compute_Tau");
     Eigen::Matrix<double, 5, 6> obj_data;
     obj_data.setZero();
+    Eigen::Matrix<double, 16, 1> lambda;
+    lambda.setZero();
     Eigen::Matrix<double, 5, 7>ffwd_data;
     ffwd_data.setZero();
     Eigen::VectorXd osc_tau;
@@ -750,17 +752,17 @@ void robot_control_balancing_mod::compute_Tau(double &_Kp, double &_Kd, const ch
 //         std::cout<<"Using shared control !!!"<<std::endl;
 //         tau = robCtrlr.sharedCntr(des_pose, des_cart_vel, des_cart_acc, _Kp, _Kd, obj_data);
 //         std::cout<<"tau (shared): "<<tau.transpose()<<std::endl;         
-        tau = robCtrlr.oscCtrl(pose_d,twist_d,acc_d,_Kp,_Kd,dt,q_ffwd,qd_ffwd,obj_data,ffwd_data);
+        tau = robCtrlr.oscCtrl(pose_d,twist_d,acc_d,_Kp,_Kd,dt,q_ffwd,qd_ffwd,obj_data,lambda,ffwd_data);
     }
     else if(controller_type=="INVD_CNTRL")
     {
         std::cout<<"Using inverse dynamics control !!!"<<std::endl;
-        tau = robCtrlr.idCntr(des_pose, des_cart_vel, des_cart_acc, _Kp, _Kd,JOINT_POS);
+        tau = robCtrlr.idCntr(des_pose, des_cart_vel, des_cart_acc, _Kp, _Kd,dt,JOINT_POS);
     }
     else
         std::cout<<"No valid controller selected !!!"<<std::endl;
     
-    get_obj_data(obj_data,ffwd_data);
+    get_obj_data(obj_data,lambda,ffwd_data);
     end_block("compute_Tau");
 }
 
@@ -824,7 +826,7 @@ void robot_control_balancing_mod::pub_ffwd_cmd()
     ffwd_cmd_pub.publish(ffwd_cmd_msg);
 }
 
-void robot_control_balancing_mod::get_obj_data(Eigen::Matrix<double, 5, 6> &_obj_data, Eigen::Matrix<double, 5,7> &_ffwd_data)
+void robot_control_balancing_mod::get_obj_data(Eigen::Matrix<double, 5, 6> &_obj_data, Eigen::Matrix<double, 16, 1> &_lambda, Eigen::Matrix<double, 5,7> &_ffwd_data)
 {
     for(unsigned int i=0; i<_obj_data.cols(); i++)
     {
@@ -833,6 +835,11 @@ void robot_control_balancing_mod::get_obj_data(Eigen::Matrix<double, 5, 6> &_obj
      obj_state_msg.b_fb_opt[i] = _obj_data(2,i);
      obj_state_msg.ctrl_acc[i] = _obj_data(3,i);
      obj_state_msg.opt_acc[i] = _obj_data(4,i);
+    }
+    
+    for(unsigned int k=0; k<16; k++)
+    {
+        obj_state_msg.lambda[k] = _lambda(k);
     }
     
     for(unsigned int j=0; j<_ffwd_data.cols(); j++)

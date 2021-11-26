@@ -103,6 +103,7 @@ public:
                    Eigen::VectorXd &_q_des,
                    Eigen::VectorXd  &_qd_des,
                    Eigen::VectorXd  &_qdd_des,
+                   double &_dt,
                    bool &_jpos_fix);
     
     void getInvKin_eig(Eigen::Matrix<double,6,1> &_desObjPos,

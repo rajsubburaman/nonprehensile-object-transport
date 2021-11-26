@@ -423,7 +423,9 @@ void KDLRobot::getInvKin(KDL::Frame &_desObjPos,
                          KDL::Twist &_desObjAcc,
                          Eigen::VectorXd &_q_des,
                          Eigen::VectorXd  &_qd_des,
-                         Eigen::VectorXd  &_qdd_des, bool &_jpos_fix)
+                         Eigen::VectorXd  &_qdd_des,
+                         double &_dt,
+                         bool &_jpos_fix)
 {
     KDL::Jacobian Jobj = getObjJac();
     KDL::Jacobian Jobj_dot = getObjJacDot();
@@ -436,9 +438,9 @@ void KDLRobot::getInvKin(KDL::Frame &_desObjPos,
     _qd_des = rightPseudoInverse(Jobj.data)*toEigen(_desObjVel);
     _qdd_des = rightPseudoInverse(Jobj.data)*(toEigen(_desObjAcc)-(Jobj_dot.data*_qd_des));
     if(!_jpos_fix)
-        _q_des = getJntValues() + dt*(Eigen::Matrix<double,7,7>::Identity())*_qd_des;        
+        _q_des = getJntValues() + _dt*(Eigen::Matrix<double,7,7>::Identity())*_qd_des;        
     else
-        _q_des = q_fix_ + dt*(Eigen::Matrix<double,7,7>::Identity())*_qd_des; 
+        _q_des = q_fix_ + _dt*(Eigen::Matrix<double,7,7>::Identity())*_qd_des; 
     q_fix_ = _q_des;
 //     q_in.data = _q_des;
 //     int r = ikPosSol_->CartToJnt(q_in,_desObjPos,q_out);

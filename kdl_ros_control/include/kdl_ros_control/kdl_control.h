@@ -23,7 +23,8 @@ public:
                            KDL::Twist &_desVel,
                            KDL::Twist &_desAcc,
                            double &_Kp,
-                           double &_Kd, bool &_jnt_pos_fix);
+                           double &_Kd, 
+                           double &_dt, bool &_jnt_pos_fix);
 
     /*Eigen::VectorXd idCntr(KDL::Frame &_desPos,
                            KDL::Twist &_desVel,
@@ -51,6 +52,7 @@ public:
                                       Eigen::Matrix<double, 7,1> &_q_ffwd,
                                       Eigen::Matrix<double, 7,1> &_qd_ffwd,
                                       Eigen::Matrix<double, 5, 6> &_obj_data,
+                                      Eigen::Matrix<double, 16,1> &_lambda,
                                       Eigen::Matrix<double, 5,7> &_ffwd_data);
 
 private:

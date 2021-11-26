@@ -308,7 +308,6 @@ int main(int argc, char **argv)
 
     // Gains
     double Kp = 50.0, Kd = sqrt(Kp)*1.25;
-
     /*gazebo_msgs::SetLinkState obj_current_state = obj_init_state;
     KDL::Vector obj_init_pos(obj_init_state.request.link_state.pose.position.x,
                              obj_init_state.request.link_state.pose.position.y,

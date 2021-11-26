@@ -137,7 +137,8 @@ Eigen::VectorXd KDLController::tiltingTorque(double &cost, const double &lambda,
 Eigen::VectorXd KDLController::idCntr(KDL::Frame &_desPos,
                                       KDL::Twist &_desVel,
                                       KDL::Twist &_desAcc,
-                                      double &_Kp, double &_Kd, bool &_jnt_pos_fix)
+                                      double &_Kp, double &_Kd, 
+                                      double &_dt, bool &_jnt_pos_fix)
 {
     Eigen::VectorXd q_des, qd_des, qdd_des;
     q_des = Eigen::VectorXd::Zero(robot_->getNrJnts(),1);
@@ -145,7 +146,7 @@ Eigen::VectorXd KDLController::idCntr(KDL::Frame &_desPos,
     qdd_des = Eigen::VectorXd::Zero(robot_->getNrJnts(),1);
     
     // Compute desired q, qdot, qddot
-    robot_->getInvKin(_desPos,_desVel,_desAcc,q_des,qd_des,qdd_des,_jnt_pos_fix);
+    robot_->getInvKin(_desPos,_desVel,_desAcc,q_des,qd_des,qdd_des,_dt,_jnt_pos_fix);
     
     
     // read current state
@@ -159,8 +160,7 @@ Eigen::VectorXd KDLController::idCntr(KDL::Frame &_desPos,
     std::cout<<"joint pos error: "<<e.transpose()<<std::endl;
     std::cout<<"joint vel error: "<<de.transpose()<<std::endl;
     
-    //return robot_->getJsim() * (qdd_des + _Kd*de + _Kp*e)
-    //        + robot_->getCoriolis() + robot_->getGravity() /*friction compensation?*/;
+    
     Eigen::VectorXd invDyn_tau;
     invDyn_tau = Eigen::VectorXd::Zero(robot_->getNrJnts(),1);
     invDyn_tau = (robot_->getJsim()*qdd_des + robot_->getCoriolis() + robot_->getGravity()) + (_Kd*de + _Kp*e);
@@ -172,8 +172,8 @@ Eigen::VectorXd KDLController::idCntr(KDL::Frame &_desPos,
 
 void KDLController::OSQP_solverMat_initialization()
 {
-    nX = 50; // [x_d, x_dd^tilda, sF, Lambda, s] 
-    nC = 60; // [Unified Dynamics(6), friction(12), lambda(16), acc_lim(6), vel_const(6), jVel_lim(7), jTau_lim(7) ]
+    nX = 57; // [x_d, x_dd^tilda, sF, Lambda, s, r] 
+    nC = 60; // [Unified Dynamics(6), friction(12), lambda(16), acc_lim(6), vel_const(6), jVel_lim(7), jTau_lim(7), s(16) ]
     
     A_s.resize(nC, nX);
     grad.resize(nX);
@@ -183,13 +183,18 @@ void KDLController::OSQP_solverMat_initialization()
     ub.setZero();
     grad.setZero();
     
-    grad.segment(34,16) = 100.0*Eigen::Matrix<double,16,1>::Ones();
+    grad.segment(34,16) = 1.0*Eigen::Matrix<double,16,1>::Ones();
+    grad.segment(50,7) = 1.0*Eigen::Matrix<double,7,1>::Ones();
+    
     // Initializing Hessian matrix
     H_s.resize(nX,nX);
-    Eigen::Matrix<double,50,1> wt;
+    Eigen::Matrix<double,57,1> wt;
     wt.setOnes();
-    wt.segment(6,6) = wt.segment(6,6)*250.0;
-
+    wt.segment(6,6) << 200.0,200.0,250.0,150.0,250.0,250.0;
+    wt.segment(18,16) = wt.segment(18,16)*2e4;  //2e4
+    wt.segment(34,16) = wt.segment(34,16)*5e4;  //5e4
+    wt.segment(50,7) = wt.segment(50,7)*100.0;  
+    
     // Cost function matrix initialization    
     for(unsigned int i=0; i<nX; i++)
     {
@@ -220,11 +225,14 @@ void KDLController::OSQP_solverMat_initialization()
     {
         A_s.insert(sR,sC) = 1.0;
         A_s.insert(sR,sC+16) = 1.0;
+//         A_s.insert(i+60,i+34) = 1.0;
         sR = sR + 1;
         sC = sC + 1;
     }
     lb.segment(18,16) = Eigen::Matrix<double,16,1>::Zero();
     ub.segment(18,16) = OsqpEigen::INFTY*Eigen::Matrix<double,16,1>::Ones();
+//     lb.segment(60,16) = Eigen::Matrix<double,16,1>::Zero();
+//     ub.segment(60,16) = OsqpEigen::INFTY*Eigen::Matrix<double,16,1>::Ones();
 //     ub.segment(18,16) = 2.0*Eigen::Matrix<double,16,1>::Ones();
     
     
@@ -241,8 +249,15 @@ void KDLController::OSQP_solverMat_initialization()
     // Joint velocity limits
 //     lb.segment(46,7) = -5.0*Eigen::Matrix<double,7,1>::Ones();
 //     ub.segment(46,7) = 5.0*Eigen::Matrix<double,7,1>::Ones();
-    lb.segment(46,7) << -1.4835,-1.4835,-1.7453,-1.3090,-2.2689,-2.3562,-2.3562;
-    ub.segment(46,7) << 1.4835,1.4835,1.7453,1.3090,2.2689,2.3562,2.3562;
+    sR = 46; sC = 50;
+    for(unsigned int j=0; j<7; j++)
+    {
+        A_s.insert(sR,sC) = 1.0;
+        sR = sR + 1;
+        sC = sC + 1;
+    }
+    lb.segment(46,7) << -1.4835-0.6,-1.4835,-1.7453,-1.3090,-2.2689,-2.3562,-2.3562;
+    ub.segment(46,7) << 1.4835+0.6,1.4835,1.7453,1.3090,2.2689,2.3562,2.3562;
     
     // Joint torque limits
     Eigen::Matrix<double,7,1> tau_lim;
@@ -285,6 +300,7 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
                                                  Eigen::Matrix<double, 7,1> &_q_ffwd,
                                                  Eigen::Matrix<double, 7,1> &_qd_ffwd,
                                                  Eigen::Matrix<double, 5, 6> &_obj_data,
+                                                 Eigen::Matrix<double, 16,1> &_lambda,
                                                  Eigen::Matrix<double, 5,7> &_ffwd_data)
 {
     // OSC terms
@@ -365,6 +381,10 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     Fc_mat_inv.setZero();
     Fc_mat_inv = obj_->getFricConeMatrixInverse();
     lambda = Fc_mat_inv*Fc;
+//     std::cout<<"lambda (ini): "<<lambda.transpose()<<std::endl;
+//     std::vector<unsigned int> nLambda_ini;
+//     nLambda_ini = extract_indices(lambda,0.0,"ls");
+//     std::cout<<"no. of neg lambda (ini): "<<nLambda_ini.size()<<std::endl;
     
     // Nullspace Torque
     Eigen::Matrix<double, 7,7> w_red, osc_Ns;
@@ -463,28 +483,47 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
         for(unsigned int j=0; j<6; j++)
         {
             A_s.coeffRef(i,j) = pinv_sJobj(i-46,j);
-            A_s.coeffRef(i+7,j) = s_JobjT(i-46,j);
+            A_s.coeffRef(i+7,j+12) = s_JobjT(i-46,j);
         }
     }    
+    Eigen::Matrix<double,7,1> jVel_est;
+    jVel_est = pinv_sJobj*_desObjVel;
+    grad.segment(50,7) << invSign(jVel_est(0)),invSign(jVel_est(1)),invSign(jVel_est(2)),invSign(jVel_est(3)),
+                          invSign(jVel_est(4)),invSign(jVel_est(5)),invSign(jVel_est(6));
+    for(unsigned int i=0; i<7; i++)
+    {
+        if(std::abs(jVel_est(i))<std::abs(lb(i+46)))
+            grad(i+50) = grad(i+50)*0;
+        else
+            grad(i+50) = grad(i+50)*1e5;
+    }
     
-
     // Initial values
-    Eigen::Matrix<double,50,1> x0;
+    Eigen::Matrix<double,57,1> x0;
     x0.segment(0,6) = _desObjVel;
     x0.segment(6,6) = Eigen::Matrix<double,6,1>::Zero();
     x0.segment(12,6) = s_F;
     x0.segment(18,16) = lambda;
     x0.segment(34,16) = Eigen::Matrix<double,16,1>::Zero();
+    x0.segment(50,7) = Eigen::Matrix<double,7,1>::Zero();
+    
+//     std::vector<unsigned int> neg_lambda;
+//     neg_lambda = extract_indices(lambda,0.0,"ls");
+//     for(unsigned int i=0; i<neg_lambda.size();i++)
+//     {
+//         grad(neg_lambda[i]+34) = 250.0;
+//     }
+//     std::cout<<"no. negative lamda: "<<neg_lambda.size()<<std::endl;
     
     // Solver initialization
     OsqpEigen::Solver solver;
-    solver.settings()->setVerbosity(true);
+    solver.settings()->setVerbosity(false);
     solver.settings()->setAlpha(1.0);
     solver.settings()->setWarmStart(1.0);
     solver.settings()->setAdaptiveRho(1.0);
     solver.settings()->setAbsoluteTolerance(1e-04);
     solver.settings()->setRelativeTolerance(1e-04);
-    solver.settings()->setMaxIteration(250);
+    solver.settings()->setMaxIteration(200);
     solver.settings()->setScaling(20.0);
     solver.data()->setNumberOfVariables(nX);
 
@@ -499,17 +538,22 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     solver.setPrimalVariable(x0);
     solver.solve();
     
-    Eigen::Matrix<double,50,1> x_opt;
+    Eigen::Matrix<double,57,1> x_opt;
     x_opt = solver.getSolution();
-    std::cout<<"osqp sol: "<<x_opt.transpose()<<std::endl;
+//     std::cout<<"osqp sol (lambda): "<<x_opt.segment(18,16).transpose()<<std::endl;
     
     Eigen::Matrix<double,60,1> x_optC;
     x_optC = A_s*x_opt;
-    std::cout<<"osqp constraints: "<<x_optC.segment(46,7).transpose()<<std::endl;
+    
+    std::vector<unsigned int> nLambda;
+    nLambda = extract_indices(x_opt.segment(18,16),0.0,"ls");
+    std::cout<<"no. of neg lambda: "<<nLambda.size()<<std::endl;
+//     std::cout<<"osqp constraints (jVel): "<<x_optC.segment(46,7).transpose()<<std::endl;
+//     std::cout<<"osqp constraints (jTau): "<<x_optC.segment(53,7).transpose()<<std::endl;
     
     _obj_data.row(4) = x_opt.segment(6,6) + acc_req;
     _obj_data.row(2) = adjMat_inv*(M_obj*(x_opt.segment(6,6)+acc_req) + obj_nonlin);
-    
+    _lambda = x_opt.segment(18,16);
 //     identify_violations(x_optC);
     // Feedforward command (custom compute)
 //     Eigen::Matrix<double,7,1> qdd_ffwd;

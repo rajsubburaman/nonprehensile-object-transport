@@ -247,7 +247,7 @@ void QuinticPlanner::get_acc_limits(std::vector<Eigen::Vector3d>& _acc_limits,  
 {
     for(unsigned int ii=0; ii<acc_limits.size(); ii++)
     {
-        _acc_limits.push_back(acc_limits[ii]*1.25);        
+        _acc_limits.push_back(acc_limits[ii]*1.35);        
     }
     
     for(unsigned int ii=0; ii<time_acc_limits.size(); ii++)
@@ -424,7 +424,7 @@ void QuatQuinticPlan::compute_q_derivatives(double &_t_inst, double &_t_i,
 {
     double t, ti, tf;
     t = _t_inst; ti = _t_i; tf = quinticOrt[traj_i].t_f;
-    std::cout<<"t: "<<t<<" "<<"ti: "<<ti<<" "<<"tf: "<<tf<<std::endl;
+//     std::cout<<"t: "<<t<<" "<<"ti: "<<ti<<" "<<"tf: "<<tf<<std::endl;
     Vector4d p0, p1, p2, p3, p4, p5;
     
     p0 = quinticOrt[traj_i].p_k.row(0); p1 = quinticOrt[traj_i].p_k.row(1); 
