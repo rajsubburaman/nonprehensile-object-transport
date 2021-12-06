@@ -243,7 +243,7 @@ void QuinticPlanner::quintic_traj_est(double &_dt, double &_t_end)
     time_acc_limits.push_back(end_tV);
 }
 
-void QuinticPlanner::get_acc_limits(std::vector<Eigen::Vector3d>& _acc_limits,                              std::vector<Eigen::Vector3d>& _time_limits)
+void QuinticPlanner::get_acc_limits(std::vector<Eigen::Vector3d>& _acc_limits, std::vector<Eigen::Vector3d>& _time_limits)
 {
     for(unsigned int ii=0; ii<acc_limits.size(); ii++)
     {

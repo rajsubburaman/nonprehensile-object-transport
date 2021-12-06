@@ -66,6 +66,7 @@ private:
     unsigned int nX, nC;
     Eigen::SparseMatrix<double> H_s, A_s;
     Eigen::VectorXd grad, lb, ub;
+    Eigen::Matrix<double,7,1> jpos_l, jpos_u;
 
 };
 
