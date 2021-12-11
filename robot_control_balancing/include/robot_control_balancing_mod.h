@@ -159,7 +159,7 @@ public:
     
     void test_osqp_solver();
     
-    double compute_tilting_angle(double &_acc_est);
+    double compute_tilting_angle(double &_acc_est, const char *_acc_dir);
 
     void pub_jntVal();
 

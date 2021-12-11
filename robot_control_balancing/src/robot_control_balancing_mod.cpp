@@ -341,22 +341,42 @@ void robot_control_balancing_mod::test_osqp_solver()
     std::cout<<"osqp sol: "<<solver.getSolution().transpose()<<std::endl;
 }
 
-double robot_control_balancing_mod::compute_tilting_angle(double &_acc_est)
+double robot_control_balancing_mod::compute_tilting_angle(double &_acc_est, const char *_acc_dir)
 {
+    std::string accDir;
+    accDir = _acc_dir;
+    
     double g = 9.81;
     double des_tilt = 0.0;
     if(std::abs(_acc_est)>f_coeff*g)
     {
-        std::cout<<"enters tilt correction !!!"<<std::endl;
-        if(_acc_est >= 0.0)
+        if((accDir=="y")||(accDir=="Y"))
         {
-            std::cout<<"negative tilt"<<std::endl;
-            des_tilt = std::atan((-1*std::abs(_acc_est) + f_coeff*g)/(g + f_coeff*std::abs(_acc_est)));
+            std::cout<<"tilt correction for Y acc !!!"<<std::endl;
+            if(_acc_est >= 0.0)
+            {
+                std::cout<<"-ve tilt"<<std::endl;
+                des_tilt = std::atan((-1*std::abs(_acc_est) + f_coeff*g)/(g + f_coeff*std::abs(_acc_est)));
+            }
+            else
+            {
+                std::cout<<"+ve tilt"<<std::endl;
+                des_tilt = std::atan((std::abs(_acc_est) - f_coeff*g)/(g + f_coeff*std::abs(_acc_est)));
+            }
         }
-        else
+        else if((accDir=="x")||(accDir=="X"))
         {
-            std::cout<<"positive tilt"<<std::endl;
-            des_tilt = std::atan((std::abs(_acc_est) - f_coeff*g)/(g + f_coeff*std::abs(_acc_est)));
+            std::cout<<"tilt correction for X acc !!!"<<std::endl;
+            if(_acc_est >= 0.0)
+            {
+                std::cout<<"+ve tilt"<<std::endl;
+                des_tilt = std::atan((std::abs(_acc_est) - f_coeff*g)/(g + f_coeff*std::abs(_acc_est)));
+            }
+            else
+            {
+                std::cout<<"-ve tilt"<<std::endl;                
+                des_tilt = std::atan((-1*std::abs(_acc_est) + f_coeff*g)/(g + f_coeff*std::abs(_acc_est)));
+            }
         }
     }
     
@@ -653,7 +673,8 @@ void robot_control_balancing_mod::get_desPose_quintic_dt(double &_traj_duration,
     else if((_t > _traj_duration) && (_t < 1.15*_traj_duration))
     {
         ROS_INFO_STREAM_ONCE("trajectory terminated");
-        
+        twist_d.setZero();
+        acc_d.setZero();
     }
     else if(_t > 1.15*_traj_duration && s_linVel_norm<0.02 && s_angVel_norm<0.02)
     {
@@ -678,10 +699,18 @@ void robot_control_balancing_mod::plan_quintic_ort_traj(std::vector<Eigen::Vecto
     Vector3d eul_B(0.0,0.0,0.0), eul_C(0.0,0.0,0.0);
     for(unsigned int jj=0; jj<_acc_knot.size(); jj++)
     {
+         // initial acc/deacc
         if(jj==0)
-            eul_B(0) = compute_tilting_angle(_acc_knot[jj](1));
-        else 
-            eul_C(0) = compute_tilting_angle(_acc_knot[jj](1));
+        {
+                eul_B(0) = compute_tilting_angle(_acc_knot[jj](1),"y"); // tilting about X-axis for acc_y
+                eul_B(1) = compute_tilting_angle(_acc_knot[jj](0),"x"); // tilting about Y-axis for acc_x
+        }
+         // final acc/deacc
+        else
+        {
+                eul_C(0) = compute_tilting_angle(_acc_knot[jj](1),"y"); // tilting about
+                eul_C(1) = compute_tilting_angle(_acc_knot[jj](0),"x");
+        }
     }   
     std::cout<<"eul_B: "<<eul_B.transpose()<<std::endl;
     std::cout<<"eul_C: "<<eul_C.transpose()<<std::endl;
@@ -710,8 +739,7 @@ void robot_control_balancing_mod::plan_quintic_ort_traj(std::vector<Eigen::Vecto
     ort_quintic_traj.create_quat_plan_struct(n_traj);    
     ort_quintic_traj.quat_plan_init(dt,quat_knots,t_vec_,w_limits,al_limits);
     quat_h = dt;
-    quat_count = 0;
-    
+    quat_count = 0;    
 }
 
 void robot_control_balancing_mod::interp_quintic_ort_traj(double &_t, double &_dt)

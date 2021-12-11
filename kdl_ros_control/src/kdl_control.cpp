@@ -191,7 +191,7 @@ void KDLController::OSQP_solverMat_initialization()
     H_s.resize(nX,nX);
     Eigen::Matrix<double,64,1> wt;
     wt.setOnes();
-    wt.segment(6,6) << 200.0,200.0,250.0,150.0,250.0,250.0;
+    wt.segment(6,6) << 200.0,200.0,250.0,200.0,200.0,250.0;
     wt.segment(18,16) = wt.segment(18,16)*2e4;  //2e4
     wt.segment(34,16) = wt.segment(34,16)*5e4;  //5e4
     wt.segment(50,7) = wt.segment(50,7)*100.0;  
@@ -353,10 +353,10 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     
     Eigen::Matrix<double, 6,1> acc_req;
     double ort_kp, ort_kd;
-    ort_kp = 500.0;
+    ort_kp = 600.0;
     ort_kd = std::sqrt(ort_kp);
     acc_req.head(3) = _desObjAcc.head(3) + Kp*pose_err.head(3) + Kd*twist_err.head(3);
-    acc_req.tail(3) = _desObjAcc.tail(3) - ort_kp*pose_err.tail(3)*2 + ort_kd*twist_err.tail(3);
+    acc_req.tail(3) = _desObjAcc.tail(3) - ort_kp*pose_err.tail(3) + ort_kd*twist_err.tail(3);
     std::cout<<"req_acc: "<<acc_req.transpose()<<std::endl;
 
     _obj_data.row(3) = acc_req.transpose();
