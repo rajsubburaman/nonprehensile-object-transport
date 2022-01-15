@@ -43,7 +43,7 @@ public:
     
     void OSQP_solverMat_initialization();
     
-    void identify_violations(Eigen::Matrix<double,46,1> &_x_optC);
+    void identify_violations(Eigen::Matrix<double,67,1> &_x_optC);
     
     Eigen::Matrix<double,7,1> oscCtrl(Eigen::Matrix<double, 6,1> &_desObjPos, 
                                       Eigen::Matrix<double, 6,1> &_desObjVel,

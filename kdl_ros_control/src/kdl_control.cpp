@@ -172,7 +172,7 @@ Eigen::VectorXd KDLController::idCntr(KDL::Frame &_desPos,
 
 void KDLController::OSQP_solverMat_initialization()
 {
-    nX = 64; // [x_d, x_dd^tilda, sF, Lambda, s(lambda_slack), r(jVel_slack), sP(jPos_slack)] 
+    nX = 82; // [x_d, x_dd^tilda, sF, Lambda, s(lambda_slack), r(jVel_slack), sP(jPos_slack), sUdyn(unif.dyn slack), s_f(fric_slack)] 
     nC = 67; // [Unified Dynamics(6), friction(12), lambda(16), acc_lim(6), vel_const(6), jVel_lim(7), jTau_lim(7), jPos_lim(7)]
     
     A_s.resize(nC, nX);
@@ -189,13 +189,16 @@ void KDLController::OSQP_solverMat_initialization()
     
     // Initializing Hessian matrix
     H_s.resize(nX,nX);
-    Eigen::Matrix<double,64,1> wt;
+    Eigen::Matrix<double,82,1> wt;
     wt.setOnes();
-    wt.segment(6,6) << 200.0,200.0,250.0,200.0,200.0,250.0;
+    wt.segment(6,6) << 200.0,200.0,325.0,200.0,200.0,250.0;
+    wt.segment(12,6) = wt.segment(12,6)*0.025;
     wt.segment(18,16) = wt.segment(18,16)*2e4;  //2e4
     wt.segment(34,16) = wt.segment(34,16)*5e4;  //5e4
     wt.segment(50,7) = wt.segment(50,7)*100.0;  
     wt.segment(57,7) = wt.segment(57,7)*100.0;
+    wt.segment(64,6) = wt.segment(64,6)*100.0;
+    wt.segment(70,12) = wt.segment(70,12)*1.0;
     
     // Cost function matrix initialization    
     for(unsigned int i=0; i<nX; i++)
@@ -212,8 +215,12 @@ void KDLController::OSQP_solverMat_initialization()
     nI_Fc_mat.setZero();
     nI_Fc_mat = -1*Eigen::Matrix<double,12,12>::Identity()*obj_->getFrictionConeMatrix();
     
+    unsigned int sR, sC;
+    sC = 70; 
     for(unsigned int i=6; i<18; i++)
     {
+        A_s.insert(i,sC) = 1.0;
+        sC = sC + 1;
         for(unsigned int j=18; j<34; j++)
         {
             A_s.insert(i,j) = nI_Fc_mat(i-6,j-18);
@@ -221,7 +228,7 @@ void KDLController::OSQP_solverMat_initialization()
     }
     
     // Lambda constraint
-    unsigned int sR, sC;
+    // unsigned int sR, sC;
     sR = 18; sC = 18;
     for(unsigned int i=0; i<16; i++)
     {
@@ -244,6 +251,7 @@ void KDLController::OSQP_solverMat_initialization()
     {
         A_s.insert(sR,sC+6) = 1.0;
         A_s.insert(sR+6,sC) = 1.0;
+        A_s.insert(i,sC+64) = 1.0; // unified dynamics slack variable
         sR = sR + 1;
         sC = sC + 1;
     }
@@ -278,24 +286,24 @@ void KDLController::OSQP_solverMat_initialization()
     std::cout<<"solver mat initialization ok !!!"<<std::endl;
 }
 
-void KDLController::identify_violations(Eigen::Matrix<double,46,1> &_x_optC)
+void KDLController::identify_violations(Eigen::Matrix<double,67,1> &_x_optC)
 {
-    Eigen::Matrix<double,46,1> maxCon, minCon;
+    Eigen::Matrix<double,67,1> maxCon, minCon;
     maxCon.setZero(); minCon.setZero();
     minCon = _x_optC - lb;
     maxCon = _x_optC - ub;
     std::vector<unsigned int> maxViol_ind;
     std::vector<unsigned int> minViol_ind;
     
-    for(unsigned int i=0; i<_x_optC.size(); i++)
+    for(unsigned int i=6; i<18; i++)
     {
-        if(maxCon(i)>0)
+        if(maxCon(i)>1e-5)
         {
             maxViol_ind.push_back(i);
             std::cout<<"maxViol ind: "<<i<<" val: "<<_x_optC(i)<<" ub: "<<ub(i)<<std::endl;
         }
         
-        if(minCon(i)<0)
+        if(minCon(i)<-1e-5)
         {
             minViol_ind.push_back(i);
             std::cout<<"minViol ind: "<<i<<" val: "<<_x_optC(i)<<" lb: "<<lb(i)<<std::endl;             
@@ -398,9 +406,9 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     
     // Nullspace Torque
     Eigen::Matrix<double, 7,7> w_red, osc_Ns;
-    w_red = Eigen::Matrix<double,7,7>::Identity()*0.5;
+    w_red = Eigen::Matrix<double,7,7>::Identity()*2.5;
     osc_Ns = (Eigen::Matrix<double, 7,7>::Identity() - (s_Jobj.transpose()*(weightedPseudoInverse(robot_->getJsim(), s_Jobj)).transpose()));
-    tau_null = (-25.0*robot_->getJntVelocities()) + (-0.0*w_red*(q_rest - robot_->getJntValues())) ;
+    tau_null = (-25.0*robot_->getJntVelocities()) + (0.0*w_red*(robot_->getJntValues() - q_rest)) ;
     
    
     // QP Solver (OSQP)
@@ -418,9 +426,9 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
         }
     }    
 
-    lb.segment(0,6) = -1*(s_F);
+    lb.segment(0,6) = -1.0*(s_F); // -1.0*(s_F)
     ub.segment(0,6) = lb.segment(0,6);
-
+    
     
     // Friction constraint
     Eigen::Matrix<double,12,6> Ginv_AdInv;
@@ -451,8 +459,8 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
 //         }
 //     }
     
-    lb.segment(6,12) = Ginv_AdInv*(C+G+(A*acc_req));
-    ub.segment(6,12) = lb.segment(6,12);
+    lb.segment(6,12) = Ginv_AdInv*(C+G+(A*acc_req)) - 1.0*Eigen::Matrix<double,12,1>::Ones();
+    ub.segment(6,12) = lb.segment(6,12) + 1.0*Eigen::Matrix<double,12,1>::Ones();
     
     // Cartesian acceleration error and Force limits 
 //     sR = 34; sC = 0;
@@ -464,7 +472,7 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
 //         sC = sC + 1;
 //     }
     Eigen::Matrix<double,6,1> acc_lim;
-    acc_lim << 5.0,5.0,5.0,15.0,15.0,15.0;
+    acc_lim << 15.0,15.0,15.0,35.0,35.0,35.0;
     lb.segment(34,6) = -1*acc_lim - acc_req;
     ub.segment(34,6) = acc_lim - acc_req;
 
@@ -531,7 +539,7 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     }
                           
     // Initial values
-    Eigen::Matrix<double,64,1> x0;
+    Eigen::Matrix<double,82,1> x0;
     x0.segment(0,6) = _desObjVel;
     x0.segment(6,6) = Eigen::Matrix<double,6,1>::Zero();
     x0.segment(12,6) = s_F;
@@ -539,6 +547,8 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     x0.segment(34,16) = Eigen::Matrix<double,16,1>::Zero();
     x0.segment(50,7) = Eigen::Matrix<double,7,1>::Zero();
     x0.segment(57,7) = Eigen::Matrix<double,7,1>::Zero();
+    x0.segment(64,6) = Eigen::Matrix<double,6,1>::Zero();
+    x0.segment(70,12) = Eigen::Matrix<double,12,1>::Zero();
     
 //     std::vector<unsigned int> neg_lambda;
 //     neg_lambda = extract_indices(lambda,0.0,"ls");
@@ -571,12 +581,15 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     solver.setPrimalVariable(x0);
     solver.solve();
     
-    Eigen::Matrix<double,64,1> x_opt;
+    Eigen::Matrix<double,82,1> x_opt;
     x_opt = solver.getSolution();
-//     std::cout<<"osqp sol (lambda): "<<x_opt.segment(18,16).transpose()<<std::endl;
-    std::cout<<"jPos (slack): "<<x_opt.segment(57,7).transpose()<<std::endl;
+//     std::cout<<"osqp sol (lambda): "<<x_opt.segment(0,12).transpose()<<std::endl;
+    std::cout<<"Unified Dyn (slack): "<<x_opt.segment(64,6).transpose()<<std::endl;
     Eigen::Matrix<double,67,1> x_optC;
     x_optC = A_s*x_opt;
+//     std::cout<<"Unified Dynamics (constraint): "<<std::endl;
+//     std::cout<<(x_optC.segment(0,6) - lb.segment(0,6)).maxCoeff()<<std::endl;
+    
     
 //     std::vector<unsigned int> nLambda;
 //     nLambda = extract_indices(x_opt.segment(18,16),0.0,"ls");

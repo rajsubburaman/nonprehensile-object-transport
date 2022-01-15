@@ -446,7 +446,7 @@ int main(int argc, char **argv)
             {
                 robotCtrlBalMod->Extract_data();
                 double hold_kp = 50;
-                double hold_kd = 0.5*sqrt(hold_kp);
+                double hold_kd = 0.25*sqrt(hold_kp);
                 robotCtrlBalMod->jointPD_Tau(hold_kp, hold_kd);
                 robotCtrlBalMod->pub_Tau("hold");              
             }
