@@ -79,6 +79,12 @@ public:
     KDL::Jacobian getObjJacDot() const;
     KDL::Jacobian getObjBodyJac() const;
     KDL::Jacobian getObjBodyJacDot() const;
+    
+    //Elbow
+    KDL::Frame getElbowFrame();
+    KDL::Twist getElbowVelocity();
+    KDL::Jacobian getElbowJac() const;
+    KDL::Jacobian getElbowJacDot() const;
 
     // inverse kinematics
     void getInverseKinematicsTwoLinks(Eigen::Vector3d &pose,
@@ -161,6 +167,12 @@ private:
     KDL::Jacobian s_J_dot_ee_;      // end-effector Jacobian dot in spatial frame
     KDL::Jacobian b_J_dot_ee_;      // end-effector Jacobian dot in body frame
     KDL::Twist s_J_dot_q_dot_ee_;   // end-effector Jdot*qdot in spatial frame
+    
+    // Elbow
+    KDL::Frame s_F_eb_;
+    KDL::Twist s_V_eb_;
+    KDL::Jacobian s_J_eb_;
+    KDL::Jacobian s_J_dot_eb_;
 
     //contacts
     std::vector<Contact> contacts_;

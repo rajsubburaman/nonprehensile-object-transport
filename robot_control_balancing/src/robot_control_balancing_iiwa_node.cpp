@@ -294,7 +294,7 @@ int main(int argc, char **argv)
     robotCtrlBalMod->set_TargetPos(rel_target_pos);
 
     // Plan trajectory
-    double traj_duration = 1.0, acc_duration = 0.75, t = 0.0, init_time_slot = 0.0;
+    double traj_duration = 0.85, acc_duration = 0.75, t = 0.0, init_time_slot = 0.0;
     //robotCtrlBalMod->plan_trajectory(traj_duration,acc_duration,t);
 
     //momentumEstimator est(5.0, robot.getNrJnts());
@@ -307,7 +307,7 @@ int main(int argc, char **argv)
     
 
     // Gains
-    double Kp = 50.0, Kd = sqrt(Kp)*1.25;
+    double Kp = 50.0, Kd = sqrt(Kp)*2.5;
     /*gazebo_msgs::SetLinkState obj_current_state = obj_init_state;
     KDL::Vector obj_init_pos(obj_init_state.request.link_state.pose.position.x,
                              obj_init_state.request.link_state.pose.position.y,
@@ -364,9 +364,18 @@ int main(int argc, char **argv)
                 // Extract desired pose
                 //robotCtrlBalMod->get_desPose_dt(traj_duration,acc_duration,t,init_time_slot);
                 robotCtrlBalMod->get_desPose_quintic_dt(traj_duration,t);
-                #if USE_SHARED_CNTR
-                robotCtrlBalMod->compute_Tau(Kp,Kd,"SHARED_CNTRL");
-                #endif //USE_SHARED_CNTR
+                if(robotCtrlBalMod->ROB_MOVE)
+                {
+                    #if USE_SHARED_CNTR
+                    robotCtrlBalMod->compute_Tau(Kp,Kd,"SHARED_CNTRL");
+                    #endif //USE_SHARED_CNTR
+                }
+                else
+                {
+                    double hold_kp = 50;
+                    double hold_kd = 0.25*sqrt(hold_kp);
+                    robotCtrlBalMod->jointPD_Tau(hold_kp, hold_kd);
+                }
                 
                 #if USE_JNT_ID
                 double Kp = 50.0;
@@ -437,8 +446,10 @@ int main(int argc, char **argv)
                  robot_file.flush();
                  obj_file.flush();
                  #endif*/
-                
-                robotCtrlBalMod->pub_Tau("track");
+                if(robotCtrlBalMod->ROB_MOVE)
+                    robotCtrlBalMod->pub_Tau("track");
+                else
+                    robotCtrlBalMod->pub_Tau("hold");
 //                 robotCtrlBalMod->pub_ffwd_cmd();
                 
             }

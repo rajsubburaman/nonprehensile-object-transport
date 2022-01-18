@@ -330,8 +330,15 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     Eigen::Matrix<double,6,7> s_Jdot_obj;
     Eigen::Matrix<double,7,6> s_Jobj_bar;
     Eigen::Matrix<double, 6,7> s_Jobj_bar2;
+  
+    Eigen::Matrix<double,1,1> A_p_t;
+    Eigen::Matrix<double,1,1> C_p_t;
+    Eigen::Matrix<double,1,1> G_p_t;
+    Eigen::Matrix<double,1,7> s_Jposture;
+    Eigen::Matrix<double,1,7> s_Jdot_posture;
+    Eigen::Matrix<double, 1,7> s_Jpos_bar;
     
-    
+    // Object transportation task
     s_Jobj = robot_->getObjJac().data;
     s_Jdot_obj = robot_->getObjJacDot().data;
     
@@ -342,6 +349,16 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     C = (s_Jobj_bar2*robot_->getCoriolis()) - (A*s_Jdot_obj*robot_->getJntVelocities());
 //     G = s_Jobj_bar.transpose()*robot_->getGravity();
     G = s_Jobj_bar2*robot_->getGravity();
+    
+    // Posture maintain task
+//     std::cout<<"Elbow jacobian:"<<std::endl;
+//     std::cout<<robot_->getElbowJac().data<<std::endl;
+    s_Jposture.row(0) = robot_->getElbowJac().data.row(2);
+    s_Jdot_posture.row(0) = robot_->getElbowJacDot().data.row(2);
+    A_p_t = (s_Jposture*(robot_->getJsim().inverse())*s_Jposture.transpose());
+    s_Jpos_bar = A_p_t*s_Jposture*robot_->getJsim().inverse();
+    C_p_t = (s_Jpos_bar*robot_->getCoriolis()) - (A_p_t*s_Jdot_posture*robot_->getJntVelocities());
+    G_p_t = s_Jpos_bar*robot_->getGravity(); 
     
     // Obj coriolis + getGravity
     Eigen::Matrix<double,6,1> obj_nonlin;
@@ -366,7 +383,24 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     acc_req.head(3) = _desObjAcc.head(3) + Kp*pose_err.head(3) + Kd*twist_err.head(3);
     acc_req.tail(3) = _desObjAcc.tail(3) - ort_kp*pose_err.tail(3) + ort_kd*twist_err.tail(3);
     std::cout<<"req_acc: "<<acc_req.transpose()<<std::endl;
+    
+    // Posture Maintain OSC force
+    Eigen::Matrix<double,6,1> elb_pose, elb_twist;
+    elb_pose << toEigen(robot_->getElbowFrame().p), rotMtoEigen(robot_->getElbowFrame().M);
+    elb_twist << toEigen(robot_->getElbowVelocity());
+//     std::cout<<"elb pose: "<<elb_pose.transpose()<<std::endl;
+//     std::cout<<"elb twist: "<<elb_twist.transpose()<<std::endl;
+    Eigen::Matrix<double,1,1> req_elb_acc, zV, Fposture, zPos;
+    zV.setZero();
+    zPos << 0.360148;
+    req_elb_acc = zV + 50*(zPos - elb_pose.segment(2,1)) + std::sqrt(50)*(zV - elb_twist.segment(2,1));
+//     std::cout<<"elb_pose(3): "<<elb_pose.segment(2,1)<<std::endl;
+//     std::cout<<"req elb acc: "<<req_elb_acc<<std::endl;
+//     std::cout<<"A_p_t: "<<A_p_t<<"  "<<"C_p_t: "<<C_p_t<<"  "<<"G_p_t: "<<"  "<<G_p_t<<std::endl;
+    Fposture = A_p_t*req_elb_acc + C_p_t + G_p_t;
+//     std::cout<<"Fpos: "<<Fposture<<std::endl;
 
+    // Object transportation OSC force
     _obj_data.row(3) = acc_req.transpose();
     Eigen::Matrix<double, 6,1> s_F;
     s_F = (A + M_obj)*acc_req + C + G + obj_nonlin;
@@ -383,7 +417,7 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     bF_obj = adjMat_inv*sF_obj;
     _obj_data.row(0) = bF_obj.transpose();
     _obj_data.row(1) = sF_obj.transpose();
-    std::cout<<"s_F(total): "<<s_F.transpose()<<std::endl;
+//     std::cout<<"s_F(total): "<<s_F.transpose()<<std::endl;
     
     // Contact friction forces
     Eigen::Matrix<double,12,6> Gr_inv;
@@ -408,8 +442,8 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     Eigen::Matrix<double, 7,7> w_red, osc_Ns;
     w_red = Eigen::Matrix<double,7,7>::Identity()*2.5;
     osc_Ns = (Eigen::Matrix<double, 7,7>::Identity() - (s_Jobj.transpose()*(weightedPseudoInverse(robot_->getJsim(), s_Jobj)).transpose()));
-    tau_null = (-25.0*robot_->getJntVelocities()) + (0.0*w_red*(robot_->getJntValues() - q_rest)) ;
-    
+    tau_null = (-25.0*robot_->getJntVelocities()) + (s_Jposture.transpose()*Fposture); //(0.0*w_red*(robot_->getJntValues() - q_rest)) ;
+//     std::cout<<"Posture tau: "<<(s_Jposture.transpose()*Fposture).transpose()<<std::endl;
    
     // QP Solver (OSQP)
 
@@ -584,7 +618,7 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     Eigen::Matrix<double,82,1> x_opt;
     x_opt = solver.getSolution();
 //     std::cout<<"osqp sol (lambda): "<<x_opt.segment(0,12).transpose()<<std::endl;
-    std::cout<<"Unified Dyn (slack): "<<x_opt.segment(64,6).transpose()<<std::endl;
+//     std::cout<<"Unified Dyn (slack): "<<x_opt.segment(64,6).transpose()<<std::endl;
     Eigen::Matrix<double,67,1> x_optC;
     x_optC = A_s*x_opt;
 //     std::cout<<"Unified Dynamics (constraint): "<<std::endl;

@@ -14,6 +14,8 @@ KDLRobot::KDLRobot(KDL::Tree &robot_tree)
     b_J_ee_ = KDL::Jacobian(n_);
     s_J_dot_ee_ = KDL::Jacobian(n_);
     b_J_dot_ee_ = KDL::Jacobian(n_);
+    s_J_eb_ = KDL::Jacobian(n_);
+    s_J_dot_eb_ = KDL::Jacobian(n_);
     b_J_obj_ = KDL::Jacobian(n_);
     s_J_obj_ = KDL::Jacobian(n_);
     s_J_dot_obj_= KDL::Jacobian(n_);
@@ -22,6 +24,8 @@ KDLRobot::KDLRobot(KDL::Tree &robot_tree)
     b_J_ee_.data.setZero();
     s_J_dot_ee_.data.setZero();
     b_J_dot_ee_.data.setZero();
+    s_J_eb_.data.setZero();
+    s_J_dot_eb_.data.setZero();
     b_J_obj_.data.setZero();
     s_J_obj_.data.setZero();
     s_J_dot_obj_.data.setZero();
@@ -58,7 +62,7 @@ void KDLRobot::update(std::vector<double> _jnt_values, std::vector<double> _jnt_
     KDL::Frame s_F_f;
     KDL::Jacobian s_J_f(7);
     KDL::Jacobian s_J_dot_f(7);
-    KDL::FrameVel s_Fv_f;
+    KDL::FrameVel s_Fv_f, s_Fv_eb;
     KDL::JntArrayVel jntVel(jntArray_,jntVel_);
     KDL::Twist s_J_dot_q_dot_f;
     // joints space
@@ -84,6 +88,14 @@ void KDLRobot::update(std::vector<double> _jnt_values, std::vector<double> _jnt_
     KDL::changeBase(s_J_ee_, s_F_ee_.M.Inverse(), b_J_ee_);
     KDL::changeBase(s_J_dot_ee_, s_F_ee_.M.Inverse(), b_J_dot_ee_);
     s_V_ee_ = s_T_f.RefPoint(s_p_f_ee);
+    
+    // robot elbow
+    int segNr = 4;
+    fkVelSol_->JntToCart(jntVel, s_Fv_eb, segNr);
+    s_V_eb_ = s_Fv_eb.GetTwist();
+    s_F_eb_ = s_Fv_eb.GetFrame();
+    err = jacSol_->JntToJac(jntArray_,s_J_eb_, segNr);
+    err = jntJacDotSol_->JntToJacDot(jntVel, s_J_dot_eb_, segNr);
     
     //Object test
     /*KDL::Frame testF(KDL::Rotation::EulerZYX(0, 0, -0.35), KDL::Vector(0.59, -0.31, 0.52));
@@ -170,6 +182,8 @@ void KDLRobot::createChain(KDL::Tree &robot_tree)
     std::cout << "KDL robot model created" << std::endl;
     std::cout << "with " << chain_.getNrOfJoints() << " joints" << std::endl;
     std::cout << "and " << chain_.getNrOfSegments() << " segments" << std::endl;
+    std::string third_segment_name = chain_.getSegment(chain_.getNrOfSegments()-6).getName();
+    std::cout<<"3rd segment name: "<<third_segment_name<<std::endl;
 }
 
 unsigned int KDLRobot::getNrJnts()
@@ -360,6 +374,31 @@ void KDLRobot::setContactsWrenches(const std::vector<KDL::Wrench> &_w)
 {
     for (unsigned int i = 0; i < _w.size(); i++)
         contacts_.at(i).setWrench(_w.at(i));
+}
+
+
+////////////////////////////////////////////////////////////////////////////////
+//                                Robot Elbow                                 //
+////////////////////////////////////////////////////////////////////////////////
+
+KDL::Frame KDLRobot::getElbowFrame()
+{
+    return s_F_eb_;
+}
+
+KDL::Twist KDLRobot::getElbowVelocity()
+{
+    return s_V_eb_;
+}
+
+KDL::Jacobian KDLRobot::getElbowJac() const
+{
+    return s_J_eb_;
+}
+
+KDL::Jacobian KDLRobot::getElbowJacDot() const
+{
+    return s_J_dot_eb_;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

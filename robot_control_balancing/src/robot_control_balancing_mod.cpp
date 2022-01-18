@@ -614,7 +614,7 @@ void robot_control_balancing_mod::plan_quintic_traj(double &_traj_duration)
     unsigned int n_traj = t_vec.size() - 1;
 //     for(unsigned int j=0; j<n_traj; j++)
 //     {
-//         velV[j] = (posV[j+1] - posV[j])/3.0; 
+//         velV[j] = (posV[j+1] - posV[j])/5.0; 
 //     }
     quintic_traj = QuinticPlanner();
     quintic_traj.init_quintic_traj_gen(t_vec,posV,velV,accV);
