@@ -393,7 +393,7 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     Eigen::Matrix<double,1,1> req_elb_acc, zV, Fposture, zPos;
     zV.setZero();
     zPos << 0.360148;
-    req_elb_acc = zV + 50*(zPos - elb_pose.segment(2,1)) + std::sqrt(50)*(zV - elb_twist.segment(2,1));
+    req_elb_acc = zV + 100*(zPos - elb_pose.segment(2,1)) + std::sqrt(50)*(zV - elb_twist.segment(2,1));
 //     std::cout<<"elb_pose(3): "<<elb_pose.segment(2,1)<<std::endl;
 //     std::cout<<"req elb acc: "<<req_elb_acc<<std::endl;
 //     std::cout<<"A_p_t: "<<A_p_t<<"  "<<"C_p_t: "<<C_p_t<<"  "<<"G_p_t: "<<"  "<<G_p_t<<std::endl;

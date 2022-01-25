@@ -37,6 +37,7 @@
 #include "gazebo_msgs/SetModelConfiguration.h"
 
 #include <robot_control_balancing/PosCmd.h>
+#include <robot_control_balancing/TrajCmd.h>
 #include <robot_control_balancing/ObjState.h>
 #include <custom_msg/FfwdCmd.h>
 
@@ -63,7 +64,7 @@ private:
     // Services
     ros::ServiceClient obj_set_state_srv, des_pose_set_state_srv, obj_get_dyn_srv, 
                        robot_set_state_srv, resetGazeboSimulation, pauseGazebo, unpauseGazebo;
-    ros::ServiceServer pos_cmd_srv;
+    ros::ServiceServer pos_cmd_srv, traj_cmd_srv;
     
 
 
@@ -117,6 +118,10 @@ private:
     custom_msg::FfwdCmd ffwd_cmd_msg;
     Eigen::Matrix<double,7,1> q_ffwd, qd_ffwd;
     Eigen::Matrix<double,7,1> jnt_tau;
+    std::vector<Eigen::Vector3d> pos_knots;
+    std::vector<Eigen::Vector3d> vel_knots;
+    std::vector<Eigen::Vector3d> acc_knots;
+    std::vector<double> time_knots;
 
 public:
 
@@ -147,7 +152,10 @@ public:
     void objectState_Callback(const gazebo_msgs::LinkStates & msg);
     
     bool PosCmd_Srv(robot_control_balancing::PosCmd::Request &_req,
-                    robot_control_balancing::PosCmd::Request &_resp);
+                    robot_control_balancing::PosCmd::Response &_resp);
+    
+    bool TrajCmd_Srv(robot_control_balancing::TrajCmd::Request &_req,
+                     robot_control_balancing::TrajCmd::Response &_resp);
     
     //void compute_fTime(VectorXd &q_desired, VectorXd &q_initial);
 
@@ -220,7 +228,7 @@ public:
 
     void cfall_server();*/
 
-    bool robot_state_available, obj_state_available, traj_plan_ready, ROB_MOVE, JOINT_POS;
+    bool robot_state_available, obj_state_available, traj_plan_ready, ROB_MOVE, JOINT_POS, TRAJ_ENABLED;
 
 };
 #endif

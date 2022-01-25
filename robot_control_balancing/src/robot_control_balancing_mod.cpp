@@ -32,6 +32,7 @@ robot_control_balancing_mod::robot_control_balancing_mod()
     traj_plan_ready = false;
     ROB_MOVE = true;
     JOINT_POS = false;
+    TRAJ_ENABLED = false;
 //     testCasadi();
 //     test_quat_quintic_planner();
 //     test_osqp_solver();
@@ -109,6 +110,7 @@ void robot_control_balancing_mod::init_Srvs()
     
     // initialization of service servers
     pos_cmd_srv = n.advertiseService("PosCmd_Server",&robot_control_balancing_mod::PosCmd_Srv,this);
+    traj_cmd_srv = n.advertiseService("TrajCmd_Server",&robot_control_balancing_mod::TrajCmd_Srv,this);
 }
 
 void robot_control_balancing_mod::Extract_data()
@@ -173,7 +175,7 @@ void robot_control_balancing_mod::objectState_Callback(const gazebo_msgs::LinkSt
 }
 
 bool robot_control_balancing_mod::PosCmd_Srv(robot_control_balancing::PosCmd::Request &_req,
-                                             robot_control_balancing::PosCmd::Request &_resp)
+                                             robot_control_balancing::PosCmd::Response &_resp)
 {
     std::string pos_cmd_type;
     pos_cmd_type = _req.cmd_type;
@@ -197,6 +199,41 @@ bool robot_control_balancing_mod::PosCmd_Srv(robot_control_balancing::PosCmd::Re
         std::cout<<"modified target (abs): "<<obj_target_pos.transpose()<<std::endl;
         ROB_MOVE = _req.move_cmd;
     }
+    return true;
+}
+
+bool robot_control_balancing_mod::TrajCmd_Srv(robot_control_balancing::TrajCmd::Request &_req,
+                                              robot_control_balancing::TrajCmd::Response &_resp)
+{
+    std::cout<<"Trajectory Command Service !!!"<<std::endl;
+    std::string pos_cmd_type;
+    pos_cmd_type = _req.cmd_type;
+    Vector3d tempPos(0.0,0.0,0.0);
+    
+    time_knots.clear();
+    pos_knots.clear();
+    vel_knots.clear();
+    acc_knots.clear();
+    
+    // Initial Object Frame
+    KDL::Frame init_cart_pose = obj_mod.getFrame();
+    obj_initial_pos << init_cart_pose.p.x(), init_cart_pose.p.y(), init_cart_pose.p.z(); 
+    
+    if(pos_cmd_type=="rel")
+    {
+        for(unsigned int ii=0; ii<_req.x_knots.size(); ii++)
+        {
+            tempPos << _req.x_knots[ii], _req.y_knots[ii], _req.z_knots[ii];
+            if(ii == 0)
+                pos_knots.push_back(obj_initial_pos + tempPos);
+            else
+                pos_knots.push_back(pos_knots[ii-1] + tempPos);
+            time_knots.push_back(_req.t_knots[ii]);
+        }
+        ROB_MOVE = _req.move_cmd;
+        TRAJ_ENABLED = true;
+    }
+    
     return true;
 }
 
@@ -602,22 +639,42 @@ void robot_control_balancing_mod::get_desPose_dt(double &_traj_duration, double 
 void robot_control_balancing_mod::plan_quintic_traj(double &_traj_duration)
 {
     start_block("plan_quintic_traj");
-    
-    std::vector<double> t_vec = {0.0, _traj_duration};
-    std::vector<Eigen::Vector3d> posV = {obj_initial_pos, obj_target_pos};
-    Eigen::Vector3d zeroV(0.0,0.0,0.0);
-    std::vector<Eigen::Vector3d> velV = {zeroV, zeroV};
-    std::vector<Eigen::Vector3d> accV = {zeroV, zeroV};
-    
-    des_pose = KDL::Frame::Identity();
-    
-    unsigned int n_traj = t_vec.size() - 1;
-//     for(unsigned int j=0; j<n_traj; j++)
-//     {
-//         velV[j] = (posV[j+1] - posV[j])/5.0; 
-//     }
+    unsigned int n_traj;
     quintic_traj = QuinticPlanner();
-    quintic_traj.init_quintic_traj_gen(t_vec,posV,velV,accV);
+    if(!TRAJ_ENABLED)
+    {
+        std::vector<double> t_vec = {0.0, _traj_duration};
+        std::vector<Eigen::Vector3d> posV = {obj_initial_pos, obj_target_pos};
+        Eigen::Vector3d zeroV(0.0,0.0,0.0);
+        std::vector<Eigen::Vector3d> velV = {zeroV, zeroV};
+        std::vector<Eigen::Vector3d> accV = {zeroV, zeroV};
+        
+        des_pose = KDL::Frame::Identity();
+        
+        n_traj = t_vec.size() - 1;
+//         for(unsigned int j=0; j<n_traj; j++)
+//         {
+//             velV[j] = (posV[j+1] - posV[j])/5.0; 
+//         }
+        
+        quintic_traj.init_quintic_traj_gen(t_vec,posV,velV,accV);
+    }
+    else
+    {
+        vel_knots.clear();
+        acc_knots.clear();
+        n_traj = time_knots.size() - 1;
+        Eigen::Vector3d zeroV(0.0,0.0,0.0);
+        for(unsigned int jj=0; jj<time_knots.size(); jj++)
+        {
+//          if(jj < n_traj)
+//              vel_knots.push_back((pos_knots[jj+1] - pos_knots[jj])/5.0);
+//          else
+            vel_knots.push_back(zeroV);
+         acc_knots.push_back(zeroV);
+        }
+        quintic_traj.init_quintic_traj_gen(time_knots,pos_knots,vel_knots,acc_knots);
+    }
     
     std::vector<Eigen::Vector3d>acc_limits;
     std::vector<Eigen::Vector3d>time_limits;
@@ -634,7 +691,14 @@ void robot_control_balancing_mod::plan_quintic_traj(double &_traj_duration)
     plan_quintic_ort_traj(acc_limits, time_limits);
     traj_plan_ready = true;
     
+    acc_limits.clear();
+    time_limits.clear();
+    
     rob_mod.set_q_fix(jnt_pos);
+    
+//     if(TRAJ_ENABLED)
+//         pauseSim();
+    
     end_block("plan_quintic_traj");
 }
 
@@ -645,7 +709,14 @@ void robot_control_balancing_mod::get_desPose_quintic_dt(double &_traj_duration,
     
     des_cart_vel = KDL::Twist::Zero(); des_cart_acc = KDL::Twist::Zero();
     
-    if(_t <= _traj_duration)
+    double traj_duration = 0.0;
+    
+    if(TRAJ_ENABLED)
+        traj_duration = time_knots.back();
+    else
+        traj_duration = _traj_duration;
+    
+    if(_t <= traj_duration)
     {
         quintic_traj.interp_quintic_traj(_t,pos_dt,vel_dt,acc_dt);
         des_pose.p = toKDL(pos_dt);
@@ -670,13 +741,13 @@ void robot_control_balancing_mod::get_desPose_quintic_dt(double &_traj_duration,
         std::cout<<"acc: "<<acc_d.transpose()<<std::endl;
         
     }
-    else if((_t > _traj_duration) && (_t < 1.15*_traj_duration))
+    else if((_t > traj_duration) && (_t < 1.15*traj_duration))
     {
         ROS_INFO_STREAM_ONCE("trajectory terminated");
         twist_d.setZero();
         acc_d.setZero();
     }
-    else if(_t > 1.15*_traj_duration && s_linVel_norm<0.02 && s_angVel_norm<0.02)
+    else if(_t > 1.15*traj_duration && s_linVel_norm<0.02 && s_angVel_norm<0.02)
     {
         std::cout<<"stops robot motion !!!"<<std::endl;
         traj_plan_ready = false;
@@ -697,47 +768,54 @@ void robot_control_balancing_mod::get_desPose_quintic_dt(double &_traj_duration,
 void robot_control_balancing_mod::plan_quintic_ort_traj(std::vector<Eigen::Vector3d> &_acc_knot, std::vector<Eigen::Vector3d> &_t_acc_knot)
 {
     Vector3d eul_B(0.0,0.0,0.0), eul_C(0.0,0.0,0.0);
-    for(unsigned int jj=0; jj<_acc_knot.size(); jj++)
-    {
-         // initial acc/deacc
-        if(jj==0)
-        {
-                eul_B(0) = compute_tilting_angle(_acc_knot[jj](1),"y"); // tilting about X-axis for acc_y
-                eul_B(1) = compute_tilting_angle(_acc_knot[jj](0),"x"); // tilting about Y-axis for acc_x
-        }
-         // final acc/deacc
-        else
-        {
-                eul_C(0) = compute_tilting_angle(_acc_knot[jj](1),"y"); // tilting about
-                eul_C(1) = compute_tilting_angle(_acc_knot[jj](0),"x");
-        }
-    }   
-    std::cout<<"eul_B: "<<eul_B.transpose()<<std::endl;
-    std::cout<<"eul_C: "<<eul_C.transpose()<<std::endl;
-    std::vector<Vector4d>quat_knots;
     Vector4d q0(1.0,0.0,0.0,0.0);
-    quat_knots.push_back(q0);
-    quat_knots.push_back(euler_to_quat(eul_B));
-    quat_knots.push_back(euler_to_quat(eul_C));
-    quat_knots.push_back(q0);
-    
+    std::vector<Vector4d>quat_knots;
+    std::vector<Eigen::Vector3d> w_limits, al_limits;
     std::vector<double> t_vec_;
-    for(unsigned int jj=0; jj<4; jj++)
-        t_vec_.push_back(_t_acc_knot[jj](1));
-    std::cout<<"t_vec[0]: "<<t_vec_[0]<<std::endl;
-    std::cout<<"t_vec[1]: "<<t_vec_[1]<<std::endl;
-    std::vector<Eigen::Vector3d> w_limits;
-    std::vector<Eigen::Vector3d> al_limits;
-    Eigen::Vector3d zeroV(0.0,0.0,0.0);
-    for(unsigned int j=0; j<4; j++)
+    quat_knots.push_back(q0);
+    unsigned int sInd, eInd;
+    for(unsigned int jj=0; jj<_acc_knot.size()/2; jj++)
     {
-       w_limits.push_back(zeroV);
-       al_limits.push_back(zeroV);
+        sInd = jj*2;
+        eInd = (jj*2)+1;
+         // initial acc/deacc
+//         if(jj==0)
+//         {
+                eul_B(0) = compute_tilting_angle(_acc_knot[sInd](1),"y"); // tilting about X-axis for acc_y
+                eul_B(1) = compute_tilting_angle(_acc_knot[sInd](0),"x"); // tilting about Y-axis for acc_x
+//         }
+         // final acc/deacc
+//         else
+//         {
+                eul_C(0) = compute_tilting_angle(_acc_knot[eInd](1),"y"); // tilting about
+                eul_C(1) = compute_tilting_angle(_acc_knot[eInd](0),"x");
+//         }
+        std::cout<<"eul_B: "<<eul_B.transpose()<<std::endl;
+        std::cout<<"eul_C: "<<eul_C.transpose()<<std::endl;
+        
+        quat_knots.push_back(euler_to_quat(eul_B));
+        quat_knots.push_back(euler_to_quat(eul_C));
+        quat_knots.push_back(q0);        
+        
+    }    
+    Eigen::Vector3d zeroV(0.0,0.0,0.0);
+    for(unsigned int jj=0; jj<_t_acc_knot.size(); jj++)
+    {
+        t_vec_.push_back(_t_acc_knot[jj].maxCoeff());
+        w_limits.push_back(zeroV);
+        al_limits.push_back(zeroV);
     }
+
     unsigned int n_traj = t_vec_.size()-1;
     ort_quintic_traj = QuatQuinticPlan();
     ort_quintic_traj.create_quat_plan_struct(n_traj);    
     ort_quintic_traj.quat_plan_init(dt,quat_knots,t_vec_,w_limits,al_limits);
+    
+    t_vec_.clear();
+    w_limits.clear();
+    al_limits.clear();
+    quat_knots.clear();
+    
     quat_h = dt;
     quat_count = 0;    
 }

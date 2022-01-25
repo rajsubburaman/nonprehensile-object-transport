@@ -58,6 +58,7 @@ find_package(OsqpEigen REQUIRED)
    FILES
 #   Service1.srv
    PosCmd.srv
+   TrajCmd.srv
  )
 
 ## Generate actions in the 'action' folder

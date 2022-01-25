@@ -1,0 +1,8 @@
+string cmd_type
+uint32 n_traj
+float64[] x_knots
+float64[] y_knots
+float64[] z_knots
+float64[] t_knots
+bool move_cmd
+-----

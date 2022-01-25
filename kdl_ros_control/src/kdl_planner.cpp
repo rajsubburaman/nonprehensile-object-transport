@@ -101,13 +101,13 @@ trajectory_point KDLPlanner::compute_trajectory(double time)
 QuinticPlanner::QuinticPlanner()
 {
     q_traj = new quintic_traj_struct;
-    Eigen::Matrix<double,6,1> dummyV;
-    dummyV << 0.0,0.0,0.0,0.0,0.0,0.0;
-    std::string key_names[3] = {"Px", "Py", "Pz"};
-    for(unsigned int i=0; i<3; i++)
-    {
-        q_traj->lsol_map.insert(std::pair<std::string, Eigen::Matrix<double,6,1>>(key_names[i], dummyV));
-    }
+//     Eigen::Matrix<double,6,1> dummyV;
+//     dummyV << 0.0,0.0,0.0,0.0,0.0,0.0;
+//     std::string key_names[3] = {"Px", "Py", "Pz"};
+//     for(unsigned int i=0; i<3; i++)
+//     {
+//         q_traj->lsol_map.insert(std::pair<std::string, Eigen::Matrix<double,6,1>>(key_names[i], dummyV));
+//     }
     
 }
 
@@ -135,7 +135,10 @@ void QuinticPlanner::init_quintic_traj_gen(std::vector<double> &_timeV,
                                            std::vector<Eigen::Vector3d> &_accV)
 {
     q_traj->time_vec.clear();
-    std::string key_names[3] = {"Px", "Py", "Pz"};
+    q_traj->posV.clear();
+    q_traj->velV.clear();
+    q_traj->accV.clear();
+//     std::string key_names[3] = {"Px", "Py", "Pz"};
     
     for(unsigned int i=0; i<_timeV.size(); i++)
     {
@@ -156,11 +159,19 @@ void QuinticPlanner::init_quintic_traj_gen(std::vector<double> &_timeV,
         {
             Eigen::Matrix<double, 6, 1>x_vec;
             x_vec << _posV[s_i](k), _posV[e_i](k), _velV[s_i](k), _velV[e_i](k), _accV[s_i](k), _accV[e_i](k);
+            std::cout<<"x_vec: "<<x_vec.transpose()<<std::endl;
             Eigen::Matrix<double, 6, 1>lin_sol = matA.inverse()*x_vec;
-            q_traj->lsol_map[key_names[k]] = lin_sol;
+            if(k==0)
+                q_traj->lsol_Px.push_back(lin_sol);
+            else if(k==1)
+                q_traj->lsol_Py.push_back(lin_sol);
+            else if(k==2)
+                q_traj->lsol_Pz.push_back(lin_sol);
+            
+//             q_traj->lsol_map[key_names[k]] = lin_sol;
         }
     }
-    double est_dt = 0.01;
+    double est_dt = 0.05;
     quintic_traj_est(est_dt, _timeV[1]);    
 }
 
@@ -168,7 +179,7 @@ void QuinticPlanner::interp_quintic_traj(double& _dt, Eigen::Vector3d &_pos, Eig
 {
     unsigned int sInd = 0;
     double A, B, C, D, E, F;
-    std::string key_names[3] = {"Px", "Py", "Pz"};
+//     std::string key_names[3] = {"Px", "Py", "Pz"};
     Eigen::Matrix<double,4,1> dt_v;
     dt_v << std::pow(_dt, 5.0), std::pow(_dt, 4.0), std::pow(_dt, 3.0), std::pow(_dt, 2.0);
     for(unsigned int jj=1; jj<q_traj->time_vec.size(); jj++)
@@ -179,23 +190,47 @@ void QuinticPlanner::interp_quintic_traj(double& _dt, Eigen::Vector3d &_pos, Eig
             break;
         }
     }
-    if(sInd==0)
-    {
+//     if((sInd==0) && (q_traj->time_vec.size()==2))
+//     {
+//         for(unsigned int ii=0; ii<3; ii++)
+//         {
+//             A = q_traj->lsol_map[key_names[ii]](0); B = q_traj->lsol_map[key_names[ii]](1);
+//             C = q_traj->lsol_map[key_names[ii]](2); D = q_traj->lsol_map[key_names[ii]](3);
+//             E = q_traj->lsol_map[key_names[ii]](4); F = q_traj->lsol_map[key_names[ii]](5);
+//             
+//             _pos(ii) = A*dt_v(0) + B*dt_v(1) + C*dt_v(2) + D*dt_v(3) + E*_dt + F;
+//             _vel(ii) = A*5*dt_v(1) + B*4*dt_v(2) + C*3*dt_v(3) + D*2*_dt + E*1 + 0.0;
+//             _acc(ii) = A*20*dt_v(2) + B*12*dt_v(3) + C*6*_dt + D*2 + 0 + 0;
+//         }
+//     }
+//     else
+//     {
         for(unsigned int ii=0; ii<3; ii++)
         {
-            A = q_traj->lsol_map[key_names[ii]](0); B = q_traj->lsol_map[key_names[ii]](1);
-            C = q_traj->lsol_map[key_names[ii]](2); D = q_traj->lsol_map[key_names[ii]](3);
-            E = q_traj->lsol_map[key_names[ii]](4); F = q_traj->lsol_map[key_names[ii]](5);
+            switch(ii)
+            {
+                case 0:
+                    A = q_traj->lsol_Px[sInd](0); B = q_traj->lsol_Px[sInd](1);
+                    C = q_traj->lsol_Px[sInd](2); D = q_traj->lsol_Px[sInd](3);
+                    E = q_traj->lsol_Px[sInd](4); F = q_traj->lsol_Px[sInd](5);
+                    break;
+                case 1:
+                    A = q_traj->lsol_Py[sInd](0); B = q_traj->lsol_Py[sInd](1);
+                    C = q_traj->lsol_Py[sInd](2); D = q_traj->lsol_Py[sInd](3);
+                    E = q_traj->lsol_Py[sInd](4); F = q_traj->lsol_Py[sInd](5);
+                    break;
+                case 2:
+                    A = q_traj->lsol_Pz[sInd](0); B = q_traj->lsol_Pz[sInd](1);
+                    C = q_traj->lsol_Pz[sInd](2); D = q_traj->lsol_Pz[sInd](3);
+                    E = q_traj->lsol_Pz[sInd](4); F = q_traj->lsol_Pz[sInd](5);
+                    break;                
+            }
             
             _pos(ii) = A*dt_v(0) + B*dt_v(1) + C*dt_v(2) + D*dt_v(3) + E*_dt + F;
             _vel(ii) = A*5*dt_v(1) + B*4*dt_v(2) + C*3*dt_v(3) + D*2*_dt + E*1 + 0.0;
             _acc(ii) = A*20*dt_v(2) + B*12*dt_v(3) + C*6*_dt + D*2 + 0 + 0;
         }
-    }
-    else
-    {
-        std::cout<<"Multiple trajectories not implemented yet !!!"<<std::endl;
-    }
+//     }
 }
 
 void QuinticPlanner::quintic_traj_est(double &_dt, double &_t_end)
@@ -205,42 +240,59 @@ void QuinticPlanner::quintic_traj_est(double &_dt, double &_t_end)
     Eigen::Vector3d zV(0,0,0);
     time_acc_limits.push_back(zV);
     
-    unsigned int n_data = std::round(_t_end/_dt);
     Eigen::MatrixXd acc_est_mat;
-    acc_est_mat = Eigen::MatrixXd::Zero(n_data, 3);
-    Eigen::Vector3d pos, vel, acc;
-    for(unsigned int ii=0; ii<n_data; ii++)
+    Eigen::Vector3d pos, vel, acc, a1, a2, t1, t2;
+    unsigned int n_data, n_traj, maxInd, minInd; 
+    double t;
+    n_traj = q_traj->time_vec.size()-1;
+    for(unsigned int ii=1; ii<q_traj->time_vec.size(); ii++)
     {
-        double t = ii*_dt;
-        interp_quintic_traj(t, pos, vel, acc);   
-        acc_est_mat.row(ii) = acc;        
-    }    
-     
-    Eigen::Vector3d a1, a2, t1, t2;
-    unsigned int maxInd, minInd;
-    for(unsigned int jj=0; jj<3; jj++)
-    {
-        if((q_traj->posV[1](jj) - q_traj->posV[0](jj)) >= 0)
+        std::cout<<"traj "<<ii<<" :"<<std::endl;
+        std::cout<<q_traj->posV[ii-1].transpose()<<std::endl;
+        std::cout<<q_traj->posV[ii].transpose()<<std::endl;
+        n_data = std::round((q_traj->time_vec[ii]-q_traj->time_vec[ii-1])/_dt)+1;
+        acc_est_mat = Eigen::MatrixXd::Zero(n_data, 3);
+        std::cout<<"n_data: "<<n_data<<std::endl;
+        
+        for(unsigned int jj=0; jj<n_data; jj++)
         {
-            a1(jj) = acc_est_mat.col(jj).maxCoeff(&maxInd);
-            a2(jj) = acc_est_mat.col(jj).minCoeff(&minInd);
-            t1(jj) = _dt*maxInd;
-            t2(jj) = _dt*minInd;
+            t = q_traj->time_vec[ii-1] + jj*_dt;
+            interp_quintic_traj(t, pos, vel, acc);   
+            acc_est_mat.row(jj) = acc;        
         }
-        else if((q_traj->posV[1](jj) - q_traj->posV[0](jj)) < 0)
+        std::cout<<"t: "<<t<<std::endl;
+        for(unsigned int kk=0; kk<3; kk++)
         {
-            a1(jj) = acc_est_mat.col(jj).minCoeff(&minInd);
-            a2(jj) = acc_est_mat.col(jj).maxCoeff(&maxInd);
-            t1(jj) = _dt*minInd;
-            t2(jj) = _dt*maxInd;            
+            if((q_traj->posV[ii](kk) - q_traj->posV[ii-1](kk)) >= 0)
+            {
+                a1(kk) = acc_est_mat.col(kk).maxCoeff(&maxInd);
+                a2(kk) = acc_est_mat.col(kk).minCoeff(&minInd);
+                t1(kk) = q_traj->time_vec[ii-1] + _dt*maxInd;
+                t2(kk) = q_traj->time_vec[ii-1] + _dt*minInd;
+            }
+            else if((q_traj->posV[ii](kk) - q_traj->posV[ii-1](kk)) < 0)
+            {
+                a1(kk) = acc_est_mat.col(kk).minCoeff(&minInd);
+                a2(kk) = acc_est_mat.col(kk).maxCoeff(&maxInd);
+                t1(kk) = q_traj->time_vec[ii-1] + _dt*minInd;
+                t2(kk) = q_traj->time_vec[ii-1] + _dt*maxInd;            
+            }
         }
-    }
-    acc_limits.push_back(a1);
-    acc_limits.push_back(a2);
-    time_acc_limits.push_back(t1);
-    time_acc_limits.push_back(t2);
-    Eigen::Vector3d end_tV(q_traj->time_vec[1],q_traj->time_vec[1],q_traj->time_vec[1]);
-    time_acc_limits.push_back(end_tV);
+        
+        acc_limits.push_back(a1);
+        acc_limits.push_back(a2);
+        time_acc_limits.push_back(t1);
+        time_acc_limits.push_back(t2);
+        
+        a1.setZero();
+        a2.setZero();
+        t1.setZero();
+        t2.setZero();
+        
+        Eigen::Vector3d end_tV(q_traj->time_vec[ii], q_traj->time_vec[ii], q_traj->time_vec[ii]);
+        time_acc_limits.push_back(end_tV);
+    }  
+    
 }
 
 void QuinticPlanner::get_acc_limits(std::vector<Eigen::Vector3d>& _acc_limits, std::vector<Eigen::Vector3d>& _time_limits)
