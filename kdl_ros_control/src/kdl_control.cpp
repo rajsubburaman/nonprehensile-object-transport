@@ -392,11 +392,8 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
 //     std::cout<<"elb twist: "<<elb_twist.transpose()<<std::endl;
     Eigen::Matrix<double,1,1> req_elb_acc, zV, Fposture, zPos;
     zV.setZero();
-    zPos << 0.360148;
+    zPos << 0.360148;  // elbow position at the beginning of the simulation 
     req_elb_acc = zV + 100*(zPos - elb_pose.segment(2,1)) + std::sqrt(50)*(zV - elb_twist.segment(2,1));
-//     std::cout<<"elb_pose(3): "<<elb_pose.segment(2,1)<<std::endl;
-//     std::cout<<"req elb acc: "<<req_elb_acc<<std::endl;
-//     std::cout<<"A_p_t: "<<A_p_t<<"  "<<"C_p_t: "<<C_p_t<<"  "<<"G_p_t: "<<"  "<<G_p_t<<std::endl;
     Fposture = A_p_t*req_elb_acc + C_p_t + G_p_t;
 //     std::cout<<"Fpos: "<<Fposture<<std::endl;
 
@@ -446,12 +443,7 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
 //     std::cout<<"Posture tau: "<<(s_Jposture.transpose()*Fposture).transpose()<<std::endl;
    
     // QP Solver (OSQP)
-
-    // Dynamics Constraint matrix        
-//     Eigen::Triplet<double> tripletI[] = {{0,6,-1.0},{1,7,-1.0},{2,8,-1.0},
-//                                          {3,9,-1.0},{4,10,-1.0},{5,11,-1.0}};
-//     A_s.setFromTriplets(std::begin(tripletI),std::end(tripletI));
-    
+   
     for(unsigned int i=0; i<6; i++)
     {
         for(unsigned int j=6; j<12; j++)
@@ -479,32 +471,11 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
                 A_s.coeffRef(i,j+6) = Ginv_AdInv(i-6,j-6);
         }        
     }
-
-
-//     Eigen::Matrix<double,12,16> nI_Fc_mat;
-//     nI_Fc_mat.setZero();
-//     nI_Fc_mat = -1*Eigen::Matrix<double,12,12>::Identity()*obj_->getFrictionConeMatrix();
-//     
-//     for(unsigned int i=6; i<18; i++)
-//     {
-//         for(unsigned int j=12; j<28; j++)
-//         {
-//             A_s.insert(i,j) = nI_Fc_mat(i-6,j-12);
-//         }
-//     }
     
     lb.segment(6,12) = Ginv_AdInv*(C+G+(A*acc_req)) - 1.0*Eigen::Matrix<double,12,1>::Ones();
     ub.segment(6,12) = lb.segment(6,12) + 1.0*Eigen::Matrix<double,12,1>::Ones();
     
     // Cartesian acceleration error and Force limits 
-//     sR = 34; sC = 0;
-//     for(unsigned int i=0; i<6; i++)
-//     {
-//         A_s.insert(sR,sC) = 1.0;
-//         A_s.insert(sR+6,sC+6) = 1.0;
-//         sR = sR + 1;
-//         sC = sC + 1;
-//     }
     Eigen::Matrix<double,6,1> acc_lim;
     acc_lim << 15.0,15.0,15.0,35.0,35.0,35.0;
     lb.segment(34,6) = -1*acc_lim - acc_req;
@@ -584,13 +555,6 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     x0.segment(64,6) = Eigen::Matrix<double,6,1>::Zero();
     x0.segment(70,12) = Eigen::Matrix<double,12,1>::Zero();
     
-//     std::vector<unsigned int> neg_lambda;
-//     neg_lambda = extract_indices(lambda,0.0,"ls");
-//     for(unsigned int i=0; i<neg_lambda.size();i++)
-//     {
-//         grad(neg_lambda[i]+34) = 250.0;
-//     }
-//     std::cout<<"no. negative lamda: "<<neg_lambda.size()<<std::endl;
     
     // Solver initialization
     OsqpEigen::Solver solver;
@@ -633,8 +597,9 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     
     _obj_data.row(4) = x_opt.segment(6,6) + acc_req;
     _obj_data.row(2) = adjMat_inv*(M_obj*(x_opt.segment(6,6)+acc_req) + obj_nonlin);
-    _lambda = x_opt.segment(18,16);
+    _lambda = x_opt.segment(18,16);    
 //     identify_violations(x_optC);
+    
     // Feedforward command (custom compute)
 //     Eigen::Matrix<double,7,1> qdd_ffwd;
 //     Eigen::Matrix<double,6,1> des_pos, des_vel, des_acc;

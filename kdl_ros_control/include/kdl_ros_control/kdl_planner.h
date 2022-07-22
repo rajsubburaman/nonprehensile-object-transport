@@ -40,11 +40,6 @@ struct quintic_traj_struct
  std::vector<double> time_vec;
 };
 
-// struct tilt_traj_struct
-// {
-//     std::vector<Eigen::Matrix3d> knot;
-//     std::vector<double> t_vec;
-// };
 
 struct ort_knot_limits
 {

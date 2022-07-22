@@ -20,8 +20,7 @@ KDLPlanner::KDLPlanner(double _trajDuration, double _accDuration, Eigen::Vector3
 }
 
 void KDLPlanner::CreateTrajectoryFromFrames(std::vector<KDL::Frame> &_frames,
-                                            double _radius, double _eqRadius
-)
+                                            double _radius, double _eqRadius)
 {
     path_ = new KDL::Path_RoundedComposite(_radius,_eqRadius,new KDL::RotationalInterpolation_SingleAxis());
     
@@ -100,15 +99,7 @@ trajectory_point KDLPlanner::compute_trajectory(double time)
 
 QuinticPlanner::QuinticPlanner()
 {
-    q_traj = new quintic_traj_struct;
-//     Eigen::Matrix<double,6,1> dummyV;
-//     dummyV << 0.0,0.0,0.0,0.0,0.0,0.0;
-//     std::string key_names[3] = {"Px", "Py", "Pz"};
-//     for(unsigned int i=0; i<3; i++)
-//     {
-//         q_traj->lsol_map.insert(std::pair<std::string, Eigen::Matrix<double,6,1>>(key_names[i], dummyV));
-//     }
-    
+    q_traj = new quintic_traj_struct;    
 }
 
 Eigen::Matrix<double, 6, 6> QuinticPlanner::get_matA(double& _ti, double& _tf)
@@ -138,7 +129,6 @@ void QuinticPlanner::init_quintic_traj_gen(std::vector<double> &_timeV,
     q_traj->posV.clear();
     q_traj->velV.clear();
     q_traj->accV.clear();
-//     std::string key_names[3] = {"Px", "Py", "Pz"};
     
     for(unsigned int i=0; i<_timeV.size(); i++)
     {
@@ -167,8 +157,6 @@ void QuinticPlanner::init_quintic_traj_gen(std::vector<double> &_timeV,
                 q_traj->lsol_Py.push_back(lin_sol);
             else if(k==2)
                 q_traj->lsol_Pz.push_back(lin_sol);
-            
-//             q_traj->lsol_map[key_names[k]] = lin_sol;
         }
     }
     double est_dt = 0.05;
@@ -179,7 +167,7 @@ void QuinticPlanner::interp_quintic_traj(double& _dt, Eigen::Vector3d &_pos, Eig
 {
     unsigned int sInd = 0;
     double A, B, C, D, E, F;
-//     std::string key_names[3] = {"Px", "Py", "Pz"};
+    
     Eigen::Matrix<double,4,1> dt_v;
     dt_v << std::pow(_dt, 5.0), std::pow(_dt, 4.0), std::pow(_dt, 3.0), std::pow(_dt, 2.0);
     for(unsigned int jj=1; jj<q_traj->time_vec.size(); jj++)
@@ -190,47 +178,32 @@ void QuinticPlanner::interp_quintic_traj(double& _dt, Eigen::Vector3d &_pos, Eig
             break;
         }
     }
-//     if((sInd==0) && (q_traj->time_vec.size()==2))
-//     {
-//         for(unsigned int ii=0; ii<3; ii++)
-//         {
-//             A = q_traj->lsol_map[key_names[ii]](0); B = q_traj->lsol_map[key_names[ii]](1);
-//             C = q_traj->lsol_map[key_names[ii]](2); D = q_traj->lsol_map[key_names[ii]](3);
-//             E = q_traj->lsol_map[key_names[ii]](4); F = q_traj->lsol_map[key_names[ii]](5);
-//             
-//             _pos(ii) = A*dt_v(0) + B*dt_v(1) + C*dt_v(2) + D*dt_v(3) + E*_dt + F;
-//             _vel(ii) = A*5*dt_v(1) + B*4*dt_v(2) + C*3*dt_v(3) + D*2*_dt + E*1 + 0.0;
-//             _acc(ii) = A*20*dt_v(2) + B*12*dt_v(3) + C*6*_dt + D*2 + 0 + 0;
-//         }
-//     }
-//     else
-//     {
-        for(unsigned int ii=0; ii<3; ii++)
+    for(unsigned int ii=0; ii<3; ii++)
+    {
+        switch(ii)
         {
-            switch(ii)
-            {
-                case 0:
-                    A = q_traj->lsol_Px[sInd](0); B = q_traj->lsol_Px[sInd](1);
-                    C = q_traj->lsol_Px[sInd](2); D = q_traj->lsol_Px[sInd](3);
-                    E = q_traj->lsol_Px[sInd](4); F = q_traj->lsol_Px[sInd](5);
-                    break;
-                case 1:
-                    A = q_traj->lsol_Py[sInd](0); B = q_traj->lsol_Py[sInd](1);
-                    C = q_traj->lsol_Py[sInd](2); D = q_traj->lsol_Py[sInd](3);
-                    E = q_traj->lsol_Py[sInd](4); F = q_traj->lsol_Py[sInd](5);
-                    break;
-                case 2:
-                    A = q_traj->lsol_Pz[sInd](0); B = q_traj->lsol_Pz[sInd](1);
-                    C = q_traj->lsol_Pz[sInd](2); D = q_traj->lsol_Pz[sInd](3);
-                    E = q_traj->lsol_Pz[sInd](4); F = q_traj->lsol_Pz[sInd](5);
-                    break;                
-            }
-            
-            _pos(ii) = A*dt_v(0) + B*dt_v(1) + C*dt_v(2) + D*dt_v(3) + E*_dt + F;
-            _vel(ii) = A*5*dt_v(1) + B*4*dt_v(2) + C*3*dt_v(3) + D*2*_dt + E*1 + 0.0;
-            _acc(ii) = A*20*dt_v(2) + B*12*dt_v(3) + C*6*_dt + D*2 + 0 + 0;
+            case 0:
+                A = q_traj->lsol_Px[sInd](0); B = q_traj->lsol_Px[sInd](1);
+                C = q_traj->lsol_Px[sInd](2); D = q_traj->lsol_Px[sInd](3);
+                E = q_traj->lsol_Px[sInd](4); F = q_traj->lsol_Px[sInd](5);
+                break;
+            case 1:
+                A = q_traj->lsol_Py[sInd](0); B = q_traj->lsol_Py[sInd](1);
+                C = q_traj->lsol_Py[sInd](2); D = q_traj->lsol_Py[sInd](3);
+                E = q_traj->lsol_Py[sInd](4); F = q_traj->lsol_Py[sInd](5);
+                break;
+            case 2:
+                A = q_traj->lsol_Pz[sInd](0); B = q_traj->lsol_Pz[sInd](1);
+                C = q_traj->lsol_Pz[sInd](2); D = q_traj->lsol_Pz[sInd](3);
+                E = q_traj->lsol_Pz[sInd](4); F = q_traj->lsol_Pz[sInd](5);
+                break;                
         }
-//     }
+        
+        _pos(ii) = A*dt_v(0) + B*dt_v(1) + C*dt_v(2) + D*dt_v(3) + E*_dt + F;
+        _vel(ii) = A*5*dt_v(1) + B*4*dt_v(2) + C*3*dt_v(3) + D*2*_dt + E*1 + 0.0;
+        _acc(ii) = A*20*dt_v(2) + B*12*dt_v(3) + C*6*_dt + D*2 + 0 + 0;
+    }
+    
 }
 
 void QuinticPlanner::quintic_traj_est(double &_dt, double &_t_end)
@@ -323,7 +296,7 @@ QuatQuinticPlan::QuatQuinticPlan()
 
 QuatQuinticPlan::~QuatQuinticPlan()
 {
-
+    
 }
 
 void QuatQuinticPlan::create_quat_plan_struct(unsigned int &_n_traj)
@@ -365,10 +338,9 @@ void QuatQuinticPlan::quat_plan_init(double &_h, std::vector<Vector4d> &_q_vec,
         
         double t_k = quinticOrt[ii].t_i;
         quinticOrt[ii].qbar_k_p1 = quinticOrt[ii].q_ini;
-//         quat_f = quat_final;
         quinticOrt[ii].w_k_p1 = quinticOrt[ii].w_i;
         quinticOrt[ii].wd_k_p1 = quinticOrt[ii].al_i;
-
+        
         compute_pk(t_k, "fixed");
         
     }    
@@ -385,7 +357,7 @@ void QuatQuinticPlan::quat_plan_interp(double& _t_k, double& _t_k_p1,
         if(_t_k>=quinticOrt[ii].t_i)
             traj_i = ii;
     }
-//     std::cout<<"ort traj used: "<<traj_i<<std::endl;
+    //     std::cout<<"ort traj used: "<<traj_i<<std::endl;
     double t_f = quinticOrt[traj_i].t_f;
     std::string interp_method;
     interp_method = _method;
@@ -404,7 +376,7 @@ void QuatQuinticPlan::quat_plan_interp(double& _t_k, double& _t_k_p1,
     compute_w_derivatives(quinticOrt[traj_i].q_k_p1, 
                           quinticOrt[traj_i].qd_k_p1, 
                           quinticOrt[traj_i].qdd_k_p1);
-//     std::cout<<"q_k_p1: "<<quinticOrt[traj_i].q_k_p1.transpose()<<std::endl;
+    //     std::cout<<"q_k_p1: "<<quinticOrt[traj_i].q_k_p1.transpose()<<std::endl;
     quinticOrt[traj_i].qbar_k_p1 = quinticOrt[traj_i].q_k_p1/(quat_norm(quinticOrt[traj_i].q_k_p1));    
     _qbar_k_p1 = quinticOrt[traj_i].qbar_k_p1;
     _w_k_p1 = quinticOrt[traj_i].w_k_p1;
@@ -439,7 +411,7 @@ void QuatQuinticPlan::compute_pk(double& _t_k, const char* _method)
     Vector4d qd_hat_k, qdd_hat_k;
     qd_hat_k = 0.5*quat_qw(quinticOrt[traj_i].w_k_p1,quinticOrt[traj_i].qbar_k_p1);
     qdd_hat_k = 0.5*quat_qw(quinticOrt[traj_i].wd_k_p1,quinticOrt[traj_i].qbar_k_p1) - 
-                ((1/4)*std::pow(quinticOrt[traj_i].w_k_p1.norm(),2.0)*quinticOrt[traj_i].qbar_k_p1) + Ndd*quinticOrt[traj_i].qbar_k_p1;
+    ((1/4)*std::pow(quinticOrt[traj_i].w_k_p1.norm(),2.0)*quinticOrt[traj_i].qbar_k_p1) + Ndd*quinticOrt[traj_i].qbar_k_p1;
     std::cout<<"qd_hat_k: "<<qd_hat_k.transpose()<<std::endl;
     std::cout<<"qdd_hat_k: "<<qdd_hat_k.transpose()<<std::endl;
     compute_coeffs(quinticOrt[traj_i].qbar_k_p1, qd_hat_k, qdd_hat_k, quinticOrt[traj_i].qd_f, quinticOrt[traj_i].qdd_f, T_k);
@@ -459,7 +431,7 @@ void QuatQuinticPlan::compute_Ndd_k(double &_t_k)
 void QuatQuinticPlan::compute_coeffs(Vector4d &_q_i, Vector4d &_qd_i, Vector4d &_qdd_i, 
                                      Vector4d &_qd_f, Vector4d &_qdd_f, double &_T_k)
 {
-
+    
     quinticOrt[traj_i].p_k.row(0) = _q_i;
     quinticOrt[traj_i].p_k.row(1) = 3*_q_i + _qd_i*_T_k;
     quinticOrt[traj_i].p_k.row(2) = ((_qdd_i*_T_k*_T_k) + (6*_qd_i*_T_k) + (12*_q_i))/2;
@@ -476,7 +448,7 @@ void QuatQuinticPlan::compute_q_derivatives(double &_t_inst, double &_t_i,
 {
     double t, ti, tf;
     t = _t_inst; ti = _t_i; tf = quinticOrt[traj_i].t_f;
-//     std::cout<<"t: "<<t<<" "<<"ti: "<<ti<<" "<<"tf: "<<tf<<std::endl;
+    //     std::cout<<"t: "<<t<<" "<<"ti: "<<ti<<" "<<"tf: "<<tf<<std::endl;
     Vector4d p0, p1, p2, p3, p4, p5;
     
     p0 = quinticOrt[traj_i].p_k.row(0); p1 = quinticOrt[traj_i].p_k.row(1); 
@@ -493,8 +465,8 @@ void QuatQuinticPlan::compute_q_derivatives(double &_t_inst, double &_t_i,
     c7 = std::pow(tf-ti,2.0);
     
     _q_k_p1 = (c1*(p3 - p4*(c2) + p5*c3))/c4 -
-               c5*(p0 + (p1*(t - ti))/(tf - ti) + (p2*c6)/c7);
-           
+    c5*(p0 + (p1*(t - ti))/(tf - ti) + (p2*c6)/c7);
+    
     c1 = std::pow(t-ti,2.0);
     c2 = std::pow(t-tf,2.0);
     c3 = std::pow(tf-ti,2.0);
@@ -502,12 +474,12 @@ void QuatQuinticPlan::compute_q_derivatives(double &_t_inst, double &_t_i,
     c5 = std::pow(t-tf,3.0);
     c6 = std::pow(t-ti,3.0);
     c7 = std::pow(tf-ti,5.0);
-           
+    
     _qd_k_p1 = (3*c1*(p3 - (p4*(t - tf))/(tf - ti) + (p5*c2)/c3))/c4 - 
-               (3*c2*(p0 + (p1*(t - ti))/(tf - ti) + (p2*c1)/c3))/c4 - 
-               (c5*(2*p2*t + p1*tf - p1*ti - 2*p2*ti))/c7 + 
-               (c6*(2*p5*t - p4*tf - 2*p5*tf + p4*ti))/c7;
-             
+    (3*c2*(p0 + (p1*(t - ti))/(tf - ti) + (p2*c1)/c3))/c4 - 
+    (c5*(2*p2*t + p1*tf - p1*ti - 2*p2*ti))/c7 + 
+    (c6*(2*p5*t - p4*tf - 2*p5*tf + p4*ti))/c7;
+    
     c1 = std::pow(t-tf,2.0);
     c2 = std::pow(tf-ti,2.0);
     c3 = std::pow(tf-ti,3.0);
@@ -515,12 +487,12 @@ void QuatQuinticPlan::compute_q_derivatives(double &_t_inst, double &_t_i,
     c5 = std::pow(tf-ti,5.0);
     c6 = std::pow(t-tf,3.0);
     c7 = std::pow(t-ti,3.0);
-             
+    
     _qdd_k_p1 = (3*(2*t - 2*ti)*(p3 - (p4*(t - tf))/(tf - ti) + (p5*c1)/c2))/c3 - 
-                (6*(t - tf)*(p0 + (p1*(t - ti))/(tf - ti) + (p2*c4)/c2))/c3 - 
-                (6*c1*(2*p2*t + p1*tf - p1*ti - 2*p2*ti))/c5 + 
-                (6*c4*(2*p5*t - p4*tf - 2*p5*tf + p4*ti))/c5 - (2*p2*c6)/c5 + 
-                (2*p5*c7)/c5;
+    (6*(t - tf)*(p0 + (p1*(t - ti))/(tf - ti) + (p2*c4)/c2))/c3 - 
+    (6*c1*(2*p2*t + p1*tf - p1*ti - 2*p2*ti))/c5 + 
+    (6*c4*(2*p5*t - p4*tf - 2*p5*tf + p4*ti))/c5 - (2*p2*c6)/c5 + 
+    (2*p5*c7)/c5;
 }
 
 void QuatQuinticPlan::compute_w_derivatives(Vector4d& _q, Vector4d& _qd, Vector4d& _qdd)
@@ -528,10 +500,10 @@ void QuatQuinticPlan::compute_w_derivatives(Vector4d& _q, Vector4d& _qd, Vector4
     Vector4d q_inv, qd_q_inv;
     q_inv = quat_inv(_q);
     qd_q_inv = quat_multiply(_qd, q_inv);
-//     std::cout<<"qd: "<<_qd.transpose()<<std::endl;
-//     std::cout<<"qdd: "<<_qdd.transpose()<<std::endl;
-//     std::cout<<"q_inv: "<<q_inv.transpose()<<std::endl;
-//     std::cout<<"qd_q_inv: "<<qd_q_inv.transpose()<<std::endl;
+    //     std::cout<<"qd: "<<_qd.transpose()<<std::endl;
+    //     std::cout<<"qdd: "<<_qdd.transpose()<<std::endl;
+    //     std::cout<<"q_inv: "<<q_inv.transpose()<<std::endl;
+    //     std::cout<<"qd_q_inv: "<<qd_q_inv.transpose()<<std::endl;
     Vector4d temp;
     temp.setZero();
     temp = 2*qd_q_inv;

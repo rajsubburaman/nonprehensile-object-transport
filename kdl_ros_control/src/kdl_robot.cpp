@@ -2,7 +2,7 @@
 
 KDLRobot::KDLRobot()
 {
-
+    
 }
 
 KDLRobot::KDLRobot(KDL::Tree &robot_tree)
@@ -70,8 +70,8 @@ void KDLRobot::update(std::vector<double> _jnt_values, std::vector<double> _jnt_
     dynParam_->JntToMass(jntArray_, jsim_);
     dynParam_->JntToCoriolis(jntArray_, jntVel_, coriol_);
     dynParam_->JntToGravity(jntArray_, grav_);
-        
-
+    
+    
     // robot flange
     fkVelSol_->JntToCart(jntVel, s_Fv_f);
     s_T_f = s_Fv_f.GetTwist();
@@ -79,7 +79,7 @@ void KDLRobot::update(std::vector<double> _jnt_values, std::vector<double> _jnt_
     int err = jacSol_->JntToJac(jntArray_, s_J_f);
     err = jntJacDotSol_->JntToJacDot(jntVel, s_J_dot_q_dot_f);
     err = jntJacDotSol_->JntToJacDot(jntVel, s_J_dot_f);
-
+    
     // robot end-effector
     s_F_ee_ = s_F_f*f_F_ee_;
     KDL::Vector s_p_f_ee = s_F_ee_.p - s_F_f.p;
@@ -97,13 +97,6 @@ void KDLRobot::update(std::vector<double> _jnt_values, std::vector<double> _jnt_
     err = jacSol_->JntToJac(jntArray_,s_J_eb_, segNr);
     err = jntJacDotSol_->JntToJacDot(jntVel, s_J_dot_eb_, segNr);
     
-    //Object test
-    /*KDL::Frame testF(KDL::Rotation::EulerZYX(0, 0, -0.35), KDL::Vector(0.59, -0.31, 0.52));
-    obj_->setFrame(testF);
-    KDL::Wrench Fb = obj_->computeID();
-    std::cout<<"Fb (test): "<< toEigen(Fb).transpose() << std::endl;
-    std::cout<<"Fs (test): "<< toEigen(adjoint_force(obj_->getFrame(),Fb)).transpose() << std::endl;*/
-
     // object
     obj_->setFrame(s_F_ee_*ee_F_obj_);
     KDL::Vector s_p_ee_obj = obj_->getFrame().p - s_F_ee_.p;
@@ -115,7 +108,7 @@ void KDLRobot::update(std::vector<double> _jnt_values, std::vector<double> _jnt_
     KDL::changeRefPoint(s_J_dot_ee_, s_p_ee_obj, s_J_dot_obj_);
     KDL::changeBase(s_J_obj_, obj_->getFrame().M.Inverse(), b_J_obj_);
     KDL::changeBase(s_J_dot_obj_, obj_->getFrame().M.Inverse(), b_J_dot_obj_);
-
+    
     //contacts
     for (unsigned int i = 0; i < contacts_.size(); i++)
     {
@@ -134,7 +127,7 @@ void KDLRobot::update(std::vector<double> _jnt_values, std::vector<double> _jnt_
     }
     Eigen::Vector3d obj_rpy;
     obj_->getFrame().M.GetRPY(obj_rpy(0), obj_rpy(1), obj_rpy(2));
-//     std::cout<<"obj orientation: "<< obj_rpy.transpose()<<std::endl;
+    //     std::cout<<"obj orientation: "<< obj_rpy.transpose()<<std::endl;
     //std::cout <<"obj frame: "<<obj_->getFrame()<<std::endl;
     //    std::cout << "s_F_f: " << std::endl << s_Fv_f.GetFrame() << std::endl;
     //    std::cout << "s_F_ee: " << std::endl << s_F_ee_ << std::endl;
@@ -152,14 +145,14 @@ void KDLRobot::update(std::vector<double> _jnt_values, std::vector<double> _jnt_
     //    std::cout << "jacobian: "<< jac_.data << std::endl;
     //    std::cout << "jac dot: "<< jacDotqDot_.vel << " "<< jacDotqDot_.rot << std::endl;
     //    std::cout << "cart vel: "<< cart_vel_.vel << " "<< cart_vel_.rot << std::endl;
-
+    
     //    std::cout << "fk Vel result: " << fkVelSol_->strError(err) << std::endl;
     //    std::cout << "jacobian result: " << jacSol_->strError(err) << std::endl;
     //    std::cout << "jacobian dot result: " << jntJacDotSol_->strError(err) << std::endl;
     //    std::cout << "jacobian: "<< jac_.data << std::endl;
     //    std::cout << "jac dot: "<< jacDotqDot_.vel << " "<< jacDotqDot_.rot << std::endl;
     //    std::cout << "cart vel: "<< cart_vel_.vel << " "<< cart_vel_.rot << std::endl;
-
+    
 }
 
 
@@ -171,7 +164,7 @@ void KDLRobot::update(std::vector<double> _jnt_values, std::vector<double> _jnt_
 
 void KDLRobot::createChain(KDL::Tree &robot_tree)
 {
-
+    
     //if(!robot_tree.getChain(robot_tree.getRootSegment()->first, "link3", chain_))
     //if(!robot_tree.getChain(robot_tree.getRootSegment()->first, "lbr_iiwa_link_7",chain_))
     if(!robot_tree.getChain(robot_tree.getRootSegment()->first, "planar_end_eff_link", chain_))
@@ -223,10 +216,10 @@ Eigen::MatrixXd KDLRobot::getJntLimits()
 {
     Eigen::MatrixXd jntLim;
     jntLim.resize(n_,2);
-
+    
     jntLim.col(0) = q_min_.data;
     jntLim.col(1) = q_max_.data;
-
+    
     return jntLim;
 }
 
@@ -269,9 +262,9 @@ Eigen::Matrix<double,7,1> KDLRobot::getFD(KDL::JntArray &_q,
     Eigen::Matrix<double,7,1> qdd;
     KDL::JntArray qdd_kdl(chain_.getNrOfJoints());
     /*std::cout<<"No problem here!!"<<std::endl;
-    int r = fdSolver_->CartToJnt(_q,_qd,_tau,_f_ext,qdd_kdl);
-    std::cout<<"problem here!!!"<<std::endl;
-    qdd = qdd_kdl.data;*/
+     *    int r = fdSolver_->CartToJnt(_q,_qd,_tau,_f_ext,qdd_kdl);
+     *    std::cout<<"problem here!!!"<<std::endl;
+     *    qdd = qdd_kdl.data;*/
     
     // FD Integrator
     KDL::JntArray q_temp(chain_.getNrOfJoints());
@@ -292,7 +285,7 @@ Eigen::Matrix<double,7,1> KDLRobot::getFD(KDL::JntArray &_q,
     _q = q;
     _qd = qd;
     qdd = qdd_kdl.data;
-
+    
     
     return qdd;
 }
@@ -413,18 +406,18 @@ void KDLRobot::addObj(KDLObject &_obj)
     std::cout << "s_F_ee inverse: "<< std::endl << s_F_ee_.Inverse() << std::endl;
     std::cout << "s_T_obj: " << std::endl << obj_->getFrame() << std::endl;
     std::cout << "ee_T_obj: " << std::endl << ee_F_obj_ << std::endl;
-
+    
     // compute contacts on the robot in the ee frame
     std::vector<Contact> robotContacts(obj_->getContacts().size());
-
+    
     for (unsigned int i = 0; i < obj_->getContacts().size(); i++)
         robotContacts.at(i).setFrame(this->getEEFrame().Inverse()*obj_->getFrame()*obj_->getContacts()[i].getFrame());
     this->setContacts(robotContacts);
-
+    
     std::cout << "added object with contact points: " << std::endl;
     for (unsigned int i = 0; i < this->getContacts().size(); i++)
         std::cout << "ee_T_c "<< i << std::endl << contacts_[i].getFrame() << std::endl;
-
+    
     this->update(toStdVector(this->jntArray_.data), toStdVector(this->jntVel_.data));
 }
 
@@ -481,10 +474,10 @@ void KDLRobot::getInvKin(KDL::Frame &_desObjPos,
     else
         _q_des = q_fix_ + _dt*(Eigen::Matrix<double,7,7>::Identity())*_qd_des; 
     q_fix_ = _q_des;
-//     q_in.data = _q_des;
-//     int r = ikPosSol_->CartToJnt(q_in,_desObjPos,q_out);
+    //     q_in.data = _q_des;
+    //     int r = ikPosSol_->CartToJnt(q_in,_desObjPos,q_out);
     std::cout<<"_q_des: "<<_q_des.transpose()<<std::endl;
-//     std::cout<<"q_out: "<<q_out.data.transpose()<<std::endl;
+    //     std::cout<<"q_out: "<<q_out.data.transpose()<<std::endl;
     std::cout<<"_qd_des: "<<_qd_des.transpose()<<std::endl;
     std::cout<<"_qdd_des: "<<_qdd_des.transpose()<<std::endl;
 }

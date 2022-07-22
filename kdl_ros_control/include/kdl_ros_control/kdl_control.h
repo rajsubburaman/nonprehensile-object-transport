@@ -26,14 +26,6 @@ public:
                            double &_Kd, 
                            double &_dt, bool &_jnt_pos_fix);
 
-    /*Eigen::VectorXd idCntr(KDL::Frame &_desPos,
-                           KDL::Twist &_desVel,
-                           KDL::Twist &_desAcc,
-                           double _Kpp,
-                           double _Kpo,
-                           double _Kdp,
-                           double _Kdo);*/
-
     Eigen::VectorXd sharedCntr(KDL::Frame &_desObjPos,
                            KDL::Twist &_desObjVel,
                            KDL::Twist &_desObjAcc,

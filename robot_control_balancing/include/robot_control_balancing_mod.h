@@ -20,12 +20,7 @@
 #include "kdl_ros_control/utils.h"
 #include <OsqpEigen/OsqpEigen.h>
 
-/*#include <urdf/model.h>
-#include <rbdl/rbdl_config.h>
-#include <rbdl/rbdl.h>
-#include <rbdl/Model.h>
-#include <rbdl/addons/urdfreader/urdfreader.h>
-#include <rbdl/Joint.h>*/
+
 #include "std_msgs/String.h"
 #include "std_msgs/Float64.h"
 #include <std_msgs/UInt32.h>
@@ -43,7 +38,7 @@
 
 typedef Eigen::Matrix<double,4,1> Vector4d;
 typedef Eigen::Triplet<double> T;
-//using namespace RigidBodyDynamics;
+
 using namespace Eigen;
 using namespace casadi;
 
@@ -81,10 +76,6 @@ private:
     KDLController robCtrlr;
     QuinticPlanner quintic_traj;
     QuatQuinticPlan ort_quintic_traj;
-//     QuatQuinticPlan *ort_quintic_traj = NULL;
-    
-    //KDLPlanner *traj_plan = NULL;
-    //KDLController *robCtrlr = NULL;
     
     trajectory_point p;
     KDL::Frame des_pose;
@@ -157,10 +148,6 @@ public:
     bool TrajCmd_Srv(robot_control_balancing::TrajCmd::Request &_req,
                      robot_control_balancing::TrajCmd::Response &_resp);
     
-    //void compute_fTime(VectorXd &q_desired, VectorXd &q_initial);
-
-    //double polynomial_interpolation(double j_value, double time, double t_f );
-
     void testCasadi();
     
     void test_quat_quintic_planner();
@@ -189,10 +176,10 @@ public:
     
     void set_TargetPos(Vector3d &_rel_tgt_pos);
     
-    void plan_trajectory(double &_traj_duration,double & _acc_duration, double &_t);
+    //void plan_trajectory(double &_traj_duration,double & _acc_duration, double &_t);
     
-    void get_desPose_dt(double &_traj_duration, double &_acc_duration, 
-                        double &_t, double &_init_time_slot);
+    //void get_desPose_dt(double &_traj_duration, double &_acc_duration, 
+    //                    double &_t, double &_init_time_slot);
     
     void plan_quintic_traj(double &_traj_duration);
     
@@ -222,11 +209,6 @@ public:
     bool unpauseSim();
     
     bool pose_check();
-
-    /*bool pose_call(robot-control-balancing::PoseCmd::Request &req,
-                   robot-control-balancing::PoseCmd::Response &resp);
-
-    void cfall_server();*/
 
     bool robot_state_available, obj_state_available, traj_plan_ready, ROB_MOVE, JOINT_POS, TRAJ_ENABLED;
 

@@ -6,16 +6,7 @@ robot_control_balancing_mod::robot_control_balancing_mod()
     
     obj_initial_pos <<0.0,0.0,0.0;
     obj_target_pos << 0.0,0.0,0.0;
-    /*traj_plan = new KDLPlanner(2.0, 1.0, obj_initial_pos, obj_target_pos);
-    
-    createRobot();
-    obj_mass = 1.0;
-    obj_inertia = Matrix3d::Identity();
-    std::cout<<"-------------------------- Creating object -----------------------------------------"<<std::endl;
-    createObject();
-    std::cout<<"----------------------------- kdl controller initialization ----------------------------------"<<std::endl;
-    robCtrlr = new KDLController(rob_mod,obj_mod);*/
-    
+       
     
     obj_pos.resize(6,0.0);
     obj_vel.resize(6,0.0);
@@ -431,10 +422,8 @@ void robot_control_balancing_mod::createRobot()
     }
     KDLRobot _robot(robot_tree);
     rob_mod = KDLRobot(robot_tree);
-    //rob_mod = _robot;
-    //rob_mod.update(jnt_pos,jnt_vel);
     tau = VectorXd::Zero(rob_mod.getNrJnts());
-    //return _robot;
+    
     end_block("createRobot");
 }
 
@@ -448,7 +437,7 @@ void robot_control_balancing_mod::createObject()
     start_block("createObject");
     std::cout<<"object mass: "<<obj_mass<<std::endl;
     std::cout<<"object inertia: "<<obj_inertia<<std::endl;
-//     double frictionCoeff = 0.35;
+
     std::vector<KDL::Frame> contacts(4);
     contacts.at(0).p = KDL::Vector(-0.02, 0.02,-0.02);
     contacts.at(1).p = KDL::Vector(0.02, 0.02,-0.02);
@@ -459,6 +448,7 @@ void robot_control_balancing_mod::createObject()
     KDL::Wrench Fb(obj_mod.getFrame().M.Inverse()*KDL::Vector(0,0,9.81*obj_mass), KDL::Vector(0,0,0));
     obj_mod.computeContactForces(Fb);    
     obj_mod.setFrame(toKDL(obj_pos));    
+    
     //Add object
     rob_mod.addObj(obj_mod);
     end_block("createObject");
@@ -575,7 +565,6 @@ void robot_control_balancing_mod::set_TargetPos(Vector3d &_rel_tgt_pos)
     KDL::Frame init_cart_pose = obj_mod.getFrame();
     obj_initial_pos << init_cart_pose.p.x(), init_cart_pose.p.y(), init_cart_pose.p.z(); 
     std::cout<<"initial pos: "<<obj_initial_pos.transpose()<<std::endl;
-    //Eigen::Vector3d init_position(init_cart_pose.p.data);
     
     // Final object frame
     obj_target_pos << init_cart_pose.p.x()+_rel_tgt_pos(0), init_cart_pose.p.y()+_rel_tgt_pos(1), init_cart_pose.p.z()+_rel_tgt_pos(2);
@@ -583,16 +572,16 @@ void robot_control_balancing_mod::set_TargetPos(Vector3d &_rel_tgt_pos)
     end_block("set_TargetPos");
 }
 
-void robot_control_balancing_mod::plan_trajectory(double &_traj_duration,double & _acc_duration, double &_t)
+/*void robot_control_balancing_mod::plan_trajectory(double &_traj_duration,double & _acc_duration, double &_t)
 {
     start_block("plan_trajectory");
     traj_plan = KDLPlanner(_traj_duration, _acc_duration, obj_initial_pos, obj_target_pos);
     p = traj_plan.compute_trajectory(_t);
     traj_plan_ready = true;
     end_block("plan_trajectory");
-}
+}*/
 
-void robot_control_balancing_mod::get_desPose_dt(double &_traj_duration, double &_acc_duration, double &_t, double &_init_time_slot)
+/*void robot_control_balancing_mod::get_desPose_dt(double &_traj_duration, double &_acc_duration, double &_t, double &_init_time_slot)
 {
     start_block("get_desPose_dt");
     std::cout<<"t :"<<_t<<std::endl;
@@ -634,7 +623,7 @@ void robot_control_balancing_mod::get_desPose_dt(double &_traj_duration, double 
         q_final[j] = jnt_pos[j];
     }
     end_block("get_desPose_dt");
-}
+}*/
 
 void robot_control_balancing_mod::plan_quintic_traj(double &_traj_duration)
 {
@@ -778,18 +767,15 @@ void robot_control_balancing_mod::plan_quintic_ort_traj(std::vector<Eigen::Vecto
     {
         sInd = jj*2;
         eInd = (jj*2)+1;
-         // initial acc/deacc
-//         if(jj==0)
-//         {
-                eul_B(0) = compute_tilting_angle(_acc_knot[sInd](1),"y"); // tilting about X-axis for acc_y
-                eul_B(1) = compute_tilting_angle(_acc_knot[sInd](0),"x"); // tilting about Y-axis for acc_x
-//         }
-         // final acc/deacc
-//         else
-//         {
-                eul_C(0) = compute_tilting_angle(_acc_knot[eInd](1),"y"); // tilting about
-                eul_C(1) = compute_tilting_angle(_acc_knot[eInd](0),"x");
-//         }
+        // initial acc/deacc
+        
+        eul_B(0) = compute_tilting_angle(_acc_knot[sInd](1),"y"); // tilting about X-axis for acc_y
+        eul_B(1) = compute_tilting_angle(_acc_knot[sInd](0),"x"); // tilting about Y-axis for acc_x
+        
+        
+        eul_C(0) = compute_tilting_angle(_acc_knot[eInd](1),"y"); // tilting about
+        eul_C(1) = compute_tilting_angle(_acc_knot[eInd](0),"x");
+        
         std::cout<<"eul_B: "<<eul_B.transpose()<<std::endl;
         std::cout<<"eul_C: "<<eul_C.transpose()<<std::endl;
         
@@ -852,7 +838,7 @@ void robot_control_balancing_mod::compute_Tau(double &_Kp, double &_Kd, const ch
     Eigen::VectorXd osc_tau;
     std::string controller_type;
     controller_type = ctrl_type;
-    if(controller_type=="SHARED_CNTRL")
+    if(controller_type=="OSC_CTRL")
     {    
         
 //         std::cout<<"Using shared control !!!"<<std::endl;
@@ -860,7 +846,7 @@ void robot_control_balancing_mod::compute_Tau(double &_Kp, double &_Kd, const ch
 //         std::cout<<"tau (shared): "<<tau.transpose()<<std::endl;         
         tau = robCtrlr.oscCtrl(pose_d,twist_d,acc_d,_Kp,_Kd,dt,q_ffwd,qd_ffwd,obj_data,lambda,ffwd_data);
     }
-    else if(controller_type=="INVD_CNTRL")
+    else if(controller_type=="ID_CTRL")
     {
         std::cout<<"Using inverse dynamics control !!!"<<std::endl;
         tau = robCtrlr.idCntr(des_pose, des_cart_vel, des_cart_acc, _Kp, _Kd,dt,JOINT_POS);
