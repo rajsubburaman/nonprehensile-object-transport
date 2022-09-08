@@ -378,7 +378,7 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     
     Eigen::Matrix<double, 6,1> acc_req;
     double ort_kp, ort_kd;
-    ort_kp = 600.0;
+    ort_kp = 600.0;//600.0
     ort_kd = std::sqrt(ort_kp);
     acc_req.head(3) = _desObjAcc.head(3) + Kp*pose_err.head(3) + Kd*twist_err.head(3);
     acc_req.tail(3) = _desObjAcc.tail(3) - ort_kp*pose_err.tail(3) + ort_kd*twist_err.tail(3);

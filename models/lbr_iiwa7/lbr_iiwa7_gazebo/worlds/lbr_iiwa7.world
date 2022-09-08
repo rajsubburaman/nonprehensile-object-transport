@@ -1,0 +1,33 @@
+<?xml version="1.0" ?>
+<sdf version="1.4">
+  <!-- We use a custom world for the lbr_iiwa7 so that the camera angle is launched correctly -->
+
+  <world name="default">
+    <include>
+      <uri>model://ground_plane</uri>
+    </include>
+
+    <!-- Global light source -->
+    <include>
+      <uri>model://sun</uri>
+    </include>
+    
+    <!--include>
+      <uri>model://lbr_iiwa7</uri>
+      <name>lbr_iiwa7_grav_comp</name>
+      <pose>0 1.57 -1.57 -1.2 1.57 -1.57 0</pose>
+      <plugin name="gravity_compensation" filename="libGravityCompensationPlugin.so">
+        <uri>model://lbr_iiwa7</uri>
+      </plugin>
+    </include-->
+
+    <!-- Focus camera -->
+    <gui fullscreen='0'>
+      <camera name='user_camera'>
+        <pose>4.927360 -4.376610 3.740080 0.000000 0.275643 2.356190</pose>
+        <view_controller>orbit</view_controller>
+      </camera>
+    </gui>
+
+  </world>
+</sdf>

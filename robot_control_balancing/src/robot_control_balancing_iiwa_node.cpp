@@ -21,10 +21,11 @@
 
 #include <robot_control_balancing_mod.h>
 
-#define USE_OSC_CTRL 1
-#define USE_ID_CTRL 0
+#define USE_OSC_CTRL 0
+#define USE_ID_CTRL 1
 #define DEBUG 0
 #define SAVE_DATA 0
+#define ADAPTIVE_TILT 1
 
 
 robot_control_balancing_mod *robotCtrlBalMod = NULL;
@@ -121,10 +122,17 @@ int main(int argc, char **argv)
     robotCtrlBalMod->set_TargetPos(rel_target_pos);
 
     // Plan trajectory
-    double traj_duration = 0.85, acc_duration = 0.75, t = 0.0, init_time_slot = 0.0;
+    double traj_duration = 1.0, acc_duration = 0.75, t = 0.0, init_time_slot = 0.0;
     //robotCtrlBalMod->plan_trajectory(traj_duration,acc_duration,t);
 
-    // Create controller
+    // Activate Adaptive tilting
+    #if ADAPTIVE_TILT
+         bool tilt_enabler = true;
+    #else
+         bool tilt_enabler = false;
+    #endif
+    
+         // Create controller
     robotCtrlBalMod->initialize_controller();
 
     // Gains
@@ -143,7 +151,7 @@ int main(int argc, char **argv)
     // Retrieve initial simulation time
     ros::Time begin = ros::Time::now();
     ROS_INFO_STREAM_ONCE("Starting control loop ...");
-
+    robotCtrlBalMod->pub_count = 1;
     while (ros::ok())
     {
         if (robotCtrlBalMod->robot_state_available)
@@ -156,7 +164,7 @@ int main(int argc, char **argv)
                 // Update robot
                 robotCtrlBalMod->Extract_data();
                 robotCtrlBalMod->update_robotModel();
-                robotCtrlBalMod->pub_obj_state();
+                //robotCtrlBalMod->pub_obj_state();
                 
                 if(!robotCtrlBalMod->traj_plan_ready)
                 {
@@ -165,7 +173,8 @@ int main(int argc, char **argv)
                     t = (ros::Time::now()-begin).toSec();
                     
                     // Plan trajectory
-                    robotCtrlBalMod->plan_quintic_traj(traj_duration);
+                   
+                    robotCtrlBalMod->plan_quintic_traj(traj_duration, tilt_enabler);
                 }
                 
                 t = (ros::Time::now()-begin).toSec();
@@ -203,7 +212,11 @@ int main(int argc, char **argv)
                 else
                     robotCtrlBalMod->pub_Tau("hold");
 //                 robotCtrlBalMod->pub_ffwd_cmd();
-                
+                //if(robotCtrlBalMod->obj_state_available)
+                //{
+                robotCtrlBalMod->pub_obj_state();
+                   //robotCtrlBalMod->obj_state_available = false;
+                //}
             }
             else
             {

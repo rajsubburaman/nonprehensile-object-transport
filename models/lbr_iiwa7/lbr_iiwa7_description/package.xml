@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<package>
+  <name>lbr_iiwa7_description</name>
+  <version>0.0.0</version>
+  <description>The lbr_iiwa7_description package</description>
+
+  <maintainer email="mithram14.rajesh06@gmail.com">Rajesh Subburaman</maintainer>
+
+  <license>BSD</license>
+
+  <author email="mithram14.rajesh06@gmail.com">Rajesh Subburaman</author>
+
+  <buildtool_depend>catkin</buildtool_depend>
+
+  <export>
+  </export>
+</package>

@@ -125,6 +125,8 @@ void robot_control_balancing_mod::Extract_data()
         obj_vel.push_back(gaz_links.twist[1].angular.x);
         obj_vel.push_back(gaz_links.twist[1].angular.y);
         obj_vel.push_back(gaz_links.twist[1].angular.z);
+        
+        //std::cout<<"obj_act_pos(read): "<<obj_pos[0]<<" "<<obj_pos[1]<<" "<<obj_pos[2]<<std::endl;        
     }
     
     // storing joint pos and vel
@@ -625,10 +627,13 @@ void robot_control_balancing_mod::set_TargetPos(Vector3d &_rel_tgt_pos)
     end_block("get_desPose_dt");
 }*/
 
-void robot_control_balancing_mod::plan_quintic_traj(double &_traj_duration)
+void robot_control_balancing_mod::plan_quintic_traj(double &_traj_duration, bool &_tilt_enable)
 {
     start_block("plan_quintic_traj");
+    
     unsigned int n_traj;
+    ENABLE_TILT = _tilt_enable;
+    
     quintic_traj = QuinticPlanner();
     if(!TRAJ_ENABLED)
     {
@@ -677,6 +682,7 @@ void robot_control_balancing_mod::plan_quintic_traj(double &_traj_duration)
     {
         std::cout<<"time "<<ii<<" :"<<time_limits[ii].transpose()<<std::endl;
     }
+    
     plan_quintic_ort_traj(acc_limits, time_limits);
     traj_plan_ready = true;
     
@@ -754,7 +760,7 @@ void robot_control_balancing_mod::get_desPose_quintic_dt(double &_traj_duration,
     
 }
 
-void robot_control_balancing_mod::plan_quintic_ort_traj(std::vector<Eigen::Vector3d> &_acc_knot, std::vector<Eigen::Vector3d> &_t_acc_knot)
+void robot_control_balancing_mod::plan_quintic_ort_traj(std::vector<Eigen::Vector3d> &_acc_knot, std::vector<Eigen::Vector3d> &_t_acc_knot)                                 
 {
     Vector3d eul_B(0.0,0.0,0.0), eul_C(0.0,0.0,0.0);
     Vector4d q0(1.0,0.0,0.0,0.0);
@@ -768,14 +774,15 @@ void robot_control_balancing_mod::plan_quintic_ort_traj(std::vector<Eigen::Vecto
         sInd = jj*2;
         eInd = (jj*2)+1;
         // initial acc/deacc
-        
+        if(ENABLE_TILT)
+        {
         eul_B(0) = compute_tilting_angle(_acc_knot[sInd](1),"y"); // tilting about X-axis for acc_y
         eul_B(1) = compute_tilting_angle(_acc_knot[sInd](0),"x"); // tilting about Y-axis for acc_x
         
         
         eul_C(0) = compute_tilting_angle(_acc_knot[eInd](1),"y"); // tilting about
         eul_C(1) = compute_tilting_angle(_acc_knot[eInd](0),"x");
-        
+        }
         std::cout<<"eul_B: "<<eul_B.transpose()<<std::endl;
         std::cout<<"eul_C: "<<eul_C.transpose()<<std::endl;
         
@@ -963,7 +970,8 @@ void robot_control_balancing_mod::pub_obj_state()
 //     std::cout<<"angVel_norm: "<<s_angVel_norm<<std::endl;
     for(unsigned int k=0; k<6; k++)
     {
-        obj_state_msg.twist[k] = obj_velV(k);
+        //obj_state_msg.twist[k] = obj_velV(k);
+        obj_state_msg.twist[k] = obj_vel[k];
         obj_state_msg.des_pose[k] = pose_d(k);
         obj_state_msg.des_twist[k] = twist_d(k);
         obj_state_msg.des_acc[k] = acc_d(k);
@@ -975,13 +983,18 @@ void robot_control_balancing_mod::pub_obj_state()
     obj_pos_est << objF.p.x(), objF.p.y(), objF.p.z();
     obj_pos_act << obj_pos[0], obj_pos[1], obj_pos[2];
     std::cout<<"obj slip: "<<(obj_pos_est-obj_pos_act).norm()<<std::endl;
-    obj_state_msg.obj_slip = (obj_pos_est-obj_pos_act).norm();
+    if(obj_state_available)
+    {
+        obj_state_msg.obj_slip = (obj_pos_est-obj_pos_act).norm();
+        obj_state_available = false;
+    }
     //std::cout<<"obj pos: "<< obj_pos.transpose()<<std::endl;
     //std::cout<<"obj ort: "<< r<<", "<<p<<", "<<y<<std::endl;
     
     for(unsigned int j=0; j<3; j++)
     {
-        obj_state_msg.pose[j] = obj_pos_est[j];
+        //obj_state_msg.pose[j] = obj_pos_est[j];
+        obj_state_msg.pose[j] = obj_pos_act[j];
     }
     obj_state_msg.pose[3] = r; obj_state_msg.pose[4] = p; obj_state_msg.pose[5] = y; 
     
@@ -998,7 +1011,6 @@ void robot_control_balancing_mod::pub_obj_state()
             obj_state_msg.con_force.push_back(conW(k));
         }
     }
-    
     
     obj_state_pub.publish(obj_state_msg);
     end_block("pub_obj_state");

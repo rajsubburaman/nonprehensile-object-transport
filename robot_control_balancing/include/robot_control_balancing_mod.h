@@ -181,7 +181,7 @@ public:
     //void get_desPose_dt(double &_traj_duration, double &_acc_duration, 
     //                    double &_t, double &_init_time_slot);
     
-    void plan_quintic_traj(double &_traj_duration);
+    void plan_quintic_traj(double &_traj_duration, bool &_tilt_enable);
     
     void get_desPose_quintic_dt(double &_traj_duration, double &_t);
 
@@ -210,7 +210,9 @@ public:
     
     bool pose_check();
 
-    bool robot_state_available, obj_state_available, traj_plan_ready, ROB_MOVE, JOINT_POS, TRAJ_ENABLED;
+    bool robot_state_available, obj_state_available, traj_plan_ready, ROB_MOVE, JOINT_POS, TRAJ_ENABLED, ENABLE_TILT;
+    
+    unsigned int pub_count;
 
 };
 #endif
