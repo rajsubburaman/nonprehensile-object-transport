@@ -18,12 +18,15 @@ robot_control_balancing_mod::robot_control_balancing_mod()
     tau = VectorXd::Zero(7);
     q_final = VectorXd::Zero(7);
     
-    f_coeff = 0.35;
+    f_coeff = 0.2;
     quat_h = 0.002;
     traj_plan_ready = false;
     ROB_MOVE = true;
     JOINT_POS = false;
     TRAJ_ENABLED = false;
+    traj_type = "Single";
+    
+    //senData_filt = dataFilter();
 //     testCasadi();
 //     test_quat_quintic_planner();
 //     test_osqp_solver();
@@ -71,21 +74,21 @@ void robot_control_balancing_mod::init_Param()
 
 void robot_control_balancing_mod::init_Subs()
 {
-    joint_state_sub = n.subscribe("/lbr_iiwa/joint_states", 1, &robot_control_balancing_mod::jointState_Callback, this);
+    joint_state_sub = n.subscribe("/lbr_iiwa7/joint_states", 1, &robot_control_balancing_mod::jointState_Callback, this);
     object_state_sub = n.subscribe("/gazebo/link_states", 1, &robot_control_balancing_mod::objectState_Callback, this);
 }
 
 void robot_control_balancing_mod::init_Pubs()
 {
-    joint1_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa/lbr_iiwa_joint_1_effort_controller/command", 1);
-    joint2_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa/lbr_iiwa_joint_2_effort_controller/command", 1);
-    joint3_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa/lbr_iiwa_joint_3_effort_controller/command", 1);
-    joint4_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa/lbr_iiwa_joint_4_effort_controller/command", 1);
-    joint5_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa/lbr_iiwa_joint_5_effort_controller/command", 1);
-    joint6_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa/lbr_iiwa_joint_6_effort_controller/command", 1);
-    joint7_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa/lbr_iiwa_joint_7_effort_controller/command", 1);
+    joint1_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa7/lbr_iiwa7_joint_1_effort_controller/command", 1);
+    joint2_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa7/lbr_iiwa7_joint_2_effort_controller/command", 1);
+    joint3_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa7/lbr_iiwa7_joint_3_effort_controller/command", 1);
+    joint4_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa7/lbr_iiwa7_joint_4_effort_controller/command", 1);
+    joint5_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa7/lbr_iiwa7_joint_5_effort_controller/command", 1);
+    joint6_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa7/lbr_iiwa7_joint_6_effort_controller/command", 1);
+    joint7_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa7/lbr_iiwa7_joint_7_effort_controller/command", 1);
     obj_state_pub = n.advertise<robot_control_balancing::ObjState>("/cuboid/obj_state", 1);
-    ffwd_cmd_pub = n.advertise<custom_msg::FfwdCmd>("/lbr_iiwa/feedfwd_cmd",1);
+    ffwd_cmd_pub = n.advertise<custom_msg::FfwdCmd>("/lbr_iiwa7/feedfwd_cmd",1);
 }
 
 void robot_control_balancing_mod::init_Srvs()
@@ -192,6 +195,7 @@ bool robot_control_balancing_mod::PosCmd_Srv(robot_control_balancing::PosCmd::Re
         std::cout<<"modified target (abs): "<<obj_target_pos.transpose()<<std::endl;
         ROB_MOVE = _req.move_cmd;
     }
+    traj_type = "Single";
     return true;
 }
 
@@ -207,11 +211,12 @@ bool robot_control_balancing_mod::TrajCmd_Srv(robot_control_balancing::TrajCmd::
     pos_knots.clear();
     vel_knots.clear();
     acc_knots.clear();
+    arcAng_knots.clear();
     
     // Initial Object Frame
     KDL::Frame init_cart_pose = obj_mod.getFrame();
     obj_initial_pos << init_cart_pose.p.x(), init_cart_pose.p.y(), init_cart_pose.p.z(); 
-    
+    //std::cout<<"traj size: "<<_req.x_knots.size()<<std::endl;
     if(pos_cmd_type=="rel")
     {
         for(unsigned int ii=0; ii<_req.x_knots.size(); ii++)
@@ -225,6 +230,19 @@ bool robot_control_balancing_mod::TrajCmd_Srv(robot_control_balancing::TrajCmd::
         }
         ROB_MOVE = _req.move_cmd;
         TRAJ_ENABLED = true;
+        traj_type = "Multiple";
+    }
+    else if(pos_cmd_type=="arc_abs")
+    {
+        for(unsigned int ii=0; ii<_req.arcX_knots.size(); ii++)
+        {
+            tempPos << _req.arcX_knots[ii], _req.arcY_knots[ii], _req.arcZ_knots[ii]; 
+            arcAng_knots.push_back(tempPos);
+            time_knots.push_back(_req.t_knots[ii]);
+        }
+        ROB_MOVE = _req.move_cmd;
+        TRAJ_ENABLED = true;
+        traj_type = "Arc";
     }
     
     return true;
@@ -470,11 +488,11 @@ bool robot_control_balancing_mod::set_ObjState(const char *_obj_type, VectorXd &
     
     if(obj_type == "transp_obj")
     {
-        obj_init_state.request.link_state.link_name = "lbr_iiwa::cuboid_link";
+        obj_init_state.request.link_state.link_name = "lbr_iiwa7::cuboid_link";
     }
     else if (obj_type == "transp_tray")
     {
-        obj_init_state.request.link_state.link_name = "lbr_iiwa::tray_link";
+        obj_init_state.request.link_state.link_name = "lbr_iiwa7::tray_link";
     }
     
     obj_init_state.request.link_state.twist.linear.x = _obj_twist[0];
@@ -498,15 +516,15 @@ bool robot_control_balancing_mod::set_ObjState(const char *_obj_type, VectorXd &
 bool robot_control_balancing_mod::set_robIniConfig(VectorXd &_jointV)
 {
     //start_block("set_robIniConfig");
-    robot_init_config.request.model_name = "lbr_iiwa";
+    robot_init_config.request.model_name = "lbr_iiwa7";
     robot_init_config.request.urdf_param_name = "robot_description";
-    robot_init_config.request.joint_names.push_back("lbr_iiwa_joint_1");
-    robot_init_config.request.joint_names.push_back("lbr_iiwa_joint_2");
-    robot_init_config.request.joint_names.push_back("lbr_iiwa_joint_3");
-    robot_init_config.request.joint_names.push_back("lbr_iiwa_joint_4");
-    robot_init_config.request.joint_names.push_back("lbr_iiwa_joint_5");
-    robot_init_config.request.joint_names.push_back("lbr_iiwa_joint_6");
-    robot_init_config.request.joint_names.push_back("lbr_iiwa_joint_7");
+    robot_init_config.request.joint_names.push_back("lbr_iiwa7_joint_1");
+    robot_init_config.request.joint_names.push_back("lbr_iiwa7_joint_2");
+    robot_init_config.request.joint_names.push_back("lbr_iiwa7_joint_3");
+    robot_init_config.request.joint_names.push_back("lbr_iiwa7_joint_4");
+    robot_init_config.request.joint_names.push_back("lbr_iiwa7_joint_5");
+    robot_init_config.request.joint_names.push_back("lbr_iiwa7_joint_6");
+    robot_init_config.request.joint_names.push_back("lbr_iiwa7_joint_7");
     robot_init_config.request.joint_positions.push_back(_jointV[0]);
     robot_init_config.request.joint_positions.push_back(_jointV[1]);
     robot_init_config.request.joint_positions.push_back(_jointV[2]);
@@ -523,7 +541,7 @@ bool robot_control_balancing_mod::set_robIniConfig(VectorXd &_jointV)
 
 bool robot_control_balancing_mod::get_ObjDynProp(double &_obj_mass, Matrix3d &_obj_inertia)
 {
-    obj_dyn_prop.request.link_name = "lbr_iiwa::cuboid_link";
+    obj_dyn_prop.request.link_name = "lbr_iiwa7::cuboid_link";
     if(obj_get_dyn_srv.call(obj_dyn_prop))
     {
         ROS_INFO("Object dynamic properties retrieved.");
@@ -634,6 +652,9 @@ void robot_control_balancing_mod::plan_quintic_traj(double &_traj_duration, bool
     unsigned int n_traj;
     ENABLE_TILT = _tilt_enable;
     
+    std::vector<Eigen::Vector3d>acc_limits;
+    std::vector<Eigen::Vector3d>time_limits;
+    
     quintic_traj = QuinticPlanner();
     if(!TRAJ_ENABLED)
     {
@@ -652,9 +673,57 @@ void robot_control_balancing_mod::plan_quintic_traj(double &_traj_duration, bool
 //         }
         
         quintic_traj.init_quintic_traj_gen(t_vec,posV,velV,accV);
+         quintic_traj.get_acc_limits(acc_limits, time_limits);
     }
     else
     {
+        if(traj_type == "Arc")
+        {
+            quintic_arc_traj = ArcQuinticPlan();
+            unsigned int n_traj;
+            n_traj = time_knots.size()-1;
+            Eigen::Vector3d arc_center(obj_initial_pos(0)*0.0,obj_initial_pos(1)*0.0,obj_initial_pos(2));
+            quintic_arc_traj.create_arc_plan_struct(n_traj,obj_initial_pos,arc_center);
+            
+            Eigen::Vector3d eul_B(0.0,0.0,0.0), eul_C(0.0,0.0,0.0);
+            Vector4d q0(1.0,0.0,0.0,0.0);
+            Eigen::Vector3d zeroV(0.0,0.0,0.0);
+            std::vector<Vector4d>quat_knots;
+            std::vector<Eigen::Vector3d> w_limits, al_limits;
+            w_limits.push_back(zeroV);
+            al_limits.push_back(zeroV);
+            
+            quat_knots.push_back(q0);
+            Vector4d axisAng(0.0,0.0,0.0,0.0);
+            Eigen::Vector3d axis(0.0,0.0,0.0);
+            for(unsigned int jj=0; jj<=n_traj; jj++)
+            {   
+                axisAng.setZero();
+                axis.setZero();
+                if(jj<n_traj)
+                {
+                    axisAng = euler_to_axisAng(arcAng_knots[jj+1]);
+                    axis = axisAng.segment(0,3);
+                    std::cout<<"axis :"<<axis.transpose()<<std::endl;
+                    std::cout<<"axisAngle :"<<axisAng(3)<<std::endl;
+                    quat_knots.push_back(axisAng_to_quat(axis,axisAng(3)));
+                    //quat_knots.push_back(euler_to_quat(arcAng_knots[jj+1]));                
+                    if(jj<n_traj-1)
+                        w_limits.push_back((axisAng(3))*axis);
+                    else
+                        w_limits.push_back(zeroV);
+                    al_limits.push_back(zeroV);
+                }                    
+                
+                std::cout<<"time_knots["<<jj<<"] :"<<time_knots[jj]<<std::endl;
+            }
+            double arc_dt = 0.02;
+            quintic_arc_traj.arc_plan_init(arc_dt,quat_knots,time_knots,w_limits,al_limits);
+            quintic_arc_traj.get_arc_acc_limits(acc_limits,time_limits);
+        }
+        else
+        {
+            
         vel_knots.clear();
         acc_knots.clear();
         n_traj = time_knots.size() - 1;
@@ -668,12 +737,13 @@ void robot_control_balancing_mod::plan_quintic_traj(double &_traj_duration, bool
          acc_knots.push_back(zeroV);
         }
         quintic_traj.init_quintic_traj_gen(time_knots,pos_knots,vel_knots,acc_knots);
+         quintic_traj.get_acc_limits(acc_limits, time_limits);
+        }
     }
     
-    std::vector<Eigen::Vector3d>acc_limits;
-    std::vector<Eigen::Vector3d>time_limits;
     
-    quintic_traj.get_acc_limits(acc_limits, time_limits);
+    
+   
     for(unsigned int ii=0; ii<acc_limits.size(); ii++)
     {
         std::cout<<"acc "<<ii<<" :"<<acc_limits[ii].transpose()<<std::endl;
@@ -713,6 +783,8 @@ void robot_control_balancing_mod::get_desPose_quintic_dt(double &_traj_duration,
     
     if(_t <= traj_duration)
     {
+        if((traj_type=="Single")||(traj_type=="Multiple"))
+        {
         quintic_traj.interp_quintic_traj(_t,pos_dt,vel_dt,acc_dt);
         des_pose.p = toKDL(pos_dt);
         des_cart_vel = KDL::Twist(toKDL(vel_dt),KDL::Vector::Zero());
@@ -729,6 +801,16 @@ void robot_control_balancing_mod::get_desPose_quintic_dt(double &_traj_duration,
         pose_d.tail(3) = eul_k_p1;
         twist_d.tail(3) = w_k_p1;
         acc_d.tail(3) = wd_k_p1;
+        }
+        else if(traj_type=="Arc")
+        {
+            interp_quintic_arc_traj(_t,dt);
+        }
+        else
+        {
+            std::cout<<"No valid trajectory (Single/Multiple/Arc) selected !!!"<<std::endl;
+        }
+            
         
         std::cout<<"OSC ref traj:"<<std::endl;
         std::cout<<"pose: "<<pose_d.transpose()<<std::endl;
@@ -736,7 +818,48 @@ void robot_control_balancing_mod::get_desPose_quintic_dt(double &_traj_duration,
         std::cout<<"acc: "<<acc_d.transpose()<<std::endl;
         
     }
-    else if((_t > traj_duration) && (_t < 1.15*traj_duration))
+    else if((_t > traj_duration)&&((s_linVel_norm>0.02)||(s_angVel_norm>0.02))&&((s_linPos_norm>0.002)||(s_linOrt_norm>0.002)))
+    {
+        if((traj_type=="Single")||(traj_type=="Multiple"))
+        {
+        quintic_traj.interp_quintic_traj(traj_duration,pos_dt,vel_dt,acc_dt);
+        des_pose.p = toKDL(pos_dt);
+        des_cart_vel = KDL::Twist(toKDL(vel_dt),KDL::Vector::Zero());
+        des_cart_acc = KDL::Twist(toKDL(acc_dt),KDL::Vector::Zero());
+        
+//         std::cout<<"des pos: "<<pos_dt.transpose()<<std::endl;
+//         std::cout<<"des vel: "<<vel_dt.transpose()<<std::endl;
+//         std::cout<<"des acc: "<<acc_dt.transpose()<<std::endl;
+        
+        pose_d.head(3) = pos_dt;
+        twist_d.head(3) = vel_dt;
+        acc_d.head(3) = acc_dt;
+        interp_quintic_ort_traj(traj_duration, dt);
+        pose_d.tail(3) = eul_k_p1;
+        twist_d.tail(3) = w_k_p1;
+        acc_d.tail(3) = wd_k_p1;
+        }
+        else if(traj_type=="Arc")
+        {
+            interp_quintic_arc_traj(traj_duration,dt);
+        }
+        else
+        {
+            std::cout<<"No valid trajectory (Single/Multiple/Arc) selected !!!"<<std::endl;
+        }
+        std::cout<<"OSC ref traj (END):"<<std::endl;
+        std::cout<<"pose: "<<pose_d.transpose()<<std::endl;
+        std::cout<<"twist: "<<twist_d.transpose()<<std::endl;
+        std::cout<<"acc: "<<acc_d.transpose()<<std::endl;
+        
+    }
+    else
+    {
+        std::cout<<"stops robot motion !!!"<<std::endl;
+        traj_plan_ready = false;
+        ROB_MOVE = false;        
+    }
+    /*else if((_t > traj_duration) && (_t < 1.15*traj_duration))
     {
         ROS_INFO_STREAM_ONCE("trajectory terminated");
         twist_d.setZero();
@@ -747,16 +870,17 @@ void robot_control_balancing_mod::get_desPose_quintic_dt(double &_traj_duration,
         std::cout<<"stops robot motion !!!"<<std::endl;
         traj_plan_ready = false;
         ROB_MOVE = false;
-    }
+    }*/
     
     // Store the joint position for pd_tau computation
     for (unsigned int j=0; j<jnt_pos.size(); j++)
     {
         q_final[j] = jnt_pos[j];
     }
-    
-    std::cout<<"Max jVel: "<<*max_element(jnt_vel.begin(), jnt_vel.end())<<std::endl;
-    std::cout<<"Min jVel: "<<*min_element(jnt_vel.begin(), jnt_vel.end())<<std::endl;
+    unsigned int jIndex = max_element(jnt_vel.begin(), jnt_vel.end()) - jnt_vel.begin();
+    std::cout<<"Max J"<<jIndex<<" :"<<*max_element(jnt_vel.begin(), jnt_vel.end())<<std::endl;
+    jIndex = min_element(jnt_vel.begin(), jnt_vel.end()) - jnt_vel.begin();
+    std::cout<<"Min J"<<jIndex<<" :"<<*min_element(jnt_vel.begin(), jnt_vel.end())<<std::endl;
     
 }
 
@@ -827,6 +951,38 @@ void robot_control_balancing_mod::interp_quintic_ort_traj(double &_t, double &_d
 //     std::cout<<"eul_ang: "<<eul_k_p1.transpose()<<std::endl;
 }
 
+void robot_control_balancing_mod::interp_quintic_arc_traj(double& _t, double& _dt)
+{
+    Eigen::Vector3d pos_dt(0.0,0.0,0.0), vel_dt(0.0,0.0,0.0), acc_dt(0.0,0.0,0.0);
+    
+    des_cart_vel = KDL::Twist::Zero(); des_cart_acc = KDL::Twist::Zero();
+    Eigen::Vector3d zeroV(0.0,0.0,0.0);
+    
+    double t_k, t_k_p1;
+    t_k = _t;
+    t_k_p1 = _t + quat_h;
+    quintic_arc_traj.arc_plan_interp(t_k,t_k_p1,quat_count,pos_dt,vel_dt,acc_dt,"fixed");
+    
+    des_pose.p = toKDL(pos_dt);
+    des_cart_vel = KDL::Twist(toKDL(vel_dt),KDL::Vector::Zero());
+    des_cart_acc = KDL::Twist(toKDL(acc_dt),KDL::Vector::Zero());
+        
+    pose_d.head(3) = pos_dt;
+    twist_d.head(3) = vel_dt;
+    acc_d.head(3) = acc_dt;
+    /*if(_t >= time_knots.back())
+    {
+        twist_d.head(3) = zeroV;
+        acc_d.head(3) = zeroV;
+        des_cart_vel = KDL::Twist(KDL::Vector::Zero(),KDL::Vector::Zero());
+        des_cart_acc = KDL::Twist(KDL::Vector::Zero(),KDL::Vector::Zero());
+    }*/
+    interp_quintic_ort_traj(_t, dt);
+    pose_d.tail(3) = eul_k_p1;
+    twist_d.tail(3) = w_k_p1;
+    acc_d.tail(3) = wd_k_p1;    
+}
+
 void robot_control_balancing_mod::initialize_controller()
 {
     robCtrlr = KDLController(rob_mod, obj_mod);        
@@ -836,7 +992,7 @@ void robot_control_balancing_mod::initialize_controller()
 void robot_control_balancing_mod::compute_Tau(double &_Kp, double &_Kd, const char *ctrl_type)
 {
     start_block("compute_Tau");
-    Eigen::Matrix<double, 5, 6> obj_data;
+    Eigen::Matrix<double, 7, 6> obj_data;
     obj_data.setZero();
     Eigen::Matrix<double, 16, 1> lambda;
     lambda.setZero();
@@ -845,13 +1001,15 @@ void robot_control_balancing_mod::compute_Tau(double &_Kp, double &_Kd, const ch
     Eigen::VectorXd osc_tau;
     std::string controller_type;
     controller_type = ctrl_type;
+    auto start = high_resolution_clock::now();
     if(controller_type=="OSC_CTRL")
     {    
-        
 //         std::cout<<"Using shared control !!!"<<std::endl;
 //         tau = robCtrlr.sharedCntr(des_pose, des_cart_vel, des_cart_acc, _Kp, _Kd, obj_data);
 //         std::cout<<"tau (shared): "<<tau.transpose()<<std::endl;         
+        
         tau = robCtrlr.oscCtrl(pose_d,twist_d,acc_d,_Kp,_Kd,dt,q_ffwd,qd_ffwd,obj_data,lambda,ffwd_data);
+        
     }
     else if(controller_type=="ID_CTRL")
     {
@@ -860,7 +1018,10 @@ void robot_control_balancing_mod::compute_Tau(double &_Kp, double &_Kd, const ch
     }
     else
         std::cout<<"No valid controller selected !!!"<<std::endl;
-    
+    auto stop = high_resolution_clock::now();
+        
+    auto duration = duration_cast<microseconds>(stop-start);
+    std::cout<<"ctrl_exec time: "<<duration.count()<<" microseconds"<<std::endl;
     get_obj_data(obj_data,lambda,ffwd_data);
     end_block("compute_Tau");
 }
@@ -925,7 +1086,7 @@ void robot_control_balancing_mod::pub_ffwd_cmd()
     ffwd_cmd_pub.publish(ffwd_cmd_msg);
 }
 
-void robot_control_balancing_mod::get_obj_data(Eigen::Matrix<double, 5, 6> &_obj_data, Eigen::Matrix<double, 16, 1> &_lambda, Eigen::Matrix<double, 5,7> &_ffwd_data)
+void robot_control_balancing_mod::get_obj_data(Eigen::Matrix<double, 7, 6> &_obj_data, Eigen::Matrix<double, 16, 1> &_lambda, Eigen::Matrix<double, 5,7> &_ffwd_data)
 {
     for(unsigned int i=0; i<_obj_data.cols(); i++)
     {
@@ -934,6 +1095,8 @@ void robot_control_balancing_mod::get_obj_data(Eigen::Matrix<double, 5, 6> &_obj
      obj_state_msg.b_fb_opt[i] = _obj_data(2,i);
      obj_state_msg.ctrl_acc[i] = _obj_data(3,i);
      obj_state_msg.opt_acc[i] = _obj_data(4,i);
+     obj_state_msg.s_fr[i] = _obj_data(5,i);
+     obj_state_msg.s_fr_opt[i] = _obj_data(6,i);
     }
     
     for(unsigned int k=0; k<16; k++)
@@ -966,8 +1129,7 @@ void robot_control_balancing_mod::pub_obj_state()
     obj_velV = toEigen(objTwist_s);
     s_linVel_norm = obj_velV.head(3).norm();
     s_angVel_norm = obj_velV.tail(3).norm();
-//     std::cout<<"linVel_norm: "<<s_linVel_norm<<std::endl;
-//     std::cout<<"angVel_norm: "<<s_angVel_norm<<std::endl;
+
     for(unsigned int k=0; k<6; k++)
     {
         //obj_state_msg.twist[k] = obj_velV(k);
@@ -978,6 +1140,14 @@ void robot_control_balancing_mod::pub_obj_state()
     }
     obj_state_msg.dt = dt;
     std::vector<KDL::Wrench> objW = obj_mod.getContactsWrenches();
+    
+    Eigen::Matrix<double, 6,1> cur_pose;
+    cur_pose << toEigen(objF.p), rotMtoEigen(objR);
+    
+    Eigen::Matrix<double, 6,1> pose_err, twist_err;
+    computer_pos_ort_errors(pose_d,twist_d,cur_pose,obj_velV,pose_err,twist_err);
+    s_linPos_norm = pose_err.head(3).norm();
+    s_linOrt_norm = pose_err.tail(3).norm();
     
     Vector3d obj_pos_est, obj_pos_act;
     obj_pos_est << objF.p.x(), objF.p.y(), objF.p.z();

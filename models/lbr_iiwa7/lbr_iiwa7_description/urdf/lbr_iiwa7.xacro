@@ -11,10 +11,18 @@
   <!-- some constants -->
  <!-- <xacro:property name="safety_controller_k_pos" value="100" />
   <xacro:property name="safety_controller_k_vel" value="2" /> -->
-  <xacro:property name="joint_damping" value="0.25" />
+  <xacro:property name="joint_damping" value="0.1" />
   
-  <xacro:property name="max_vel_J12" value="1.71"/>
+  <!-- Real System Joint Velocity Limits -->
+  <!--xacro:property name="max_vel_J12" value="1.71"/>
   <xacro:property name="max_vel_J3" value="1.745"/>
+  <xacro:property name="max_vel_J4" value="2.269"/>
+  <xacro:property name="max_vel_J5" value="2.443"/>
+  <xacro:property name="max_vel_J67" value="3.1416"/-->
+  
+  <!-- Joint Velocity Limits (for simulation) -->
+  <xacro:property name="max_vel_J12" value="2.71"/>
+  <xacro:property name="max_vel_J3" value="2.745"/>
   <xacro:property name="max_vel_J4" value="2.269"/>
   <xacro:property name="max_vel_J5" value="2.443"/>
   <xacro:property name="max_vel_J67" value="3.1416"/>

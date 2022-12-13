@@ -17,14 +17,22 @@ xmlns:xacro="http://www.ros.org/wiki/xacro">
   </xacro:macro>
 
   <xacro:macro name="planar_end_eff_collision" params="name material">
+     <!-- For simulations -->
      <collision>
        <origin rpy="0 0 0" xyz="0 0 0.008"/>
        <geometry>
 	        <box size="0.2 0.2 0.016" />
-          <!--mesh filename="package://planar_end_eff/meshes/collision/${name}_collision.stl" /-->
        </geometry>
        <material name="${material}"/>
      </collision>     
+     <!-- For real robot -->
+     <!--collision>
+       <origin rpy="0 0 0" xyz="0 0 0.040142"/>
+       <geometry>
+	        <box size="0.175 0.35 0.0507" />
+       </geometry>
+       <material name="${material}"/>
+     </collision--> 
   </xacro:macro>
 
   <xacro:macro name="planar_end_eff" params="parent_link name *origin">
@@ -58,9 +66,15 @@ xmlns:xacro="http://www.ros.org/wiki/xacro">
       <xacro:planar_end_eff_visual name="planar_end_eff" material="Black"/>
       <xacro:planar_end_eff_collision name="planar_end_eff" material="Black"/>  
 
+      <!--inertial>
+        <mass value="0.58" />
+        <inertia 
+         ixx="0.004605" ixy="0.0" ixz="0.0" 
+         iyy="0.001102" iyz="0.0" 
+         izz="0.004967" />
+      </inertial-->
       <inertial>
-        <!-- Measured mass value -->
-        <mass value="1" />
+        <mass value="1.0" />
         <inertia 
          ixx="0.01" ixy="0.0" ixz="0.0" 
          iyy="0.01" iyz="0.0" 

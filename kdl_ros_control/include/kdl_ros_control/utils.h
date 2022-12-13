@@ -7,6 +7,7 @@
 #include "Eigen/Dense"
 #include "casadi/casadi.hpp"
 #include <iostream>
+#include <cmath>
 
 using namespace casadi;
 typedef Eigen::Matrix<double, 4, 1> Vector4d;
@@ -113,6 +114,12 @@ inline Eigen::Matrix<double,6,1> toEigen(const KDL::Twist& t)
     return e;
 }
 
+inline Eigen::Matrix<double,6,1> toEigen(const KDL::Frame &_F)
+{
+    Eigen::Matrix<double,6,1> e;
+    e << toEigen(_F.p), rotMtoEigen(_F.M);
+    return e;
+}
 
 inline Eigen::VectorXd toEigen(alglib::real_1d_array& v)
 {
@@ -662,10 +669,19 @@ inline Vector4d euler_to_quat(Eigen::Vector3d &_euler)
 {
     Vector4d q(0.0,0.0,0.0,0.0);
     KDL::Rotation r1 = KDL::Rotation::EulerZYX(_euler(2), _euler(1), _euler(0));
-//     std::cout<<"r1: "<<toEigen(r1)<<std::endl;
+    /*KDL::Rotation r2 = KDL::Rotation::Rot(KDL::Vector(0.0,0.0,1.0),_euler(2));
+    std::cout<<"r1: "<<toEigen(r1)<<std::endl;*/
     r1.GetQuaternion(q(1),q(2),q(3),q(0));
-//     std::cout<<"q: "<<q.transpose()<<std::endl;
+    /*std::cout<<"q: "<<q.transpose()<<std::endl;
+    r2.GetQuaternion(q(1),q(2),q(3),q(0));
+    std::cout<<"q(r2): "<<q.transpose()<<std::endl;*/    
     return q;
+}
+
+inline Eigen::Matrix<double,3,3> euler_to_rotMat(Eigen::Vector3d &_euler)
+{
+    KDL::Rotation r1 = KDL::Rotation::EulerZYX(_euler(2), _euler(1), _euler(0));
+    return toEigen(r1);
 }
 
 inline Eigen::Vector3d quat_to_euler(Vector4d &_quat)
@@ -674,6 +690,41 @@ inline Eigen::Vector3d quat_to_euler(Vector4d &_quat)
     KDL::Rotation r1 = KDL::Rotation::Quaternion(_quat(1),_quat(2),_quat(3),_quat(0));
     r1.GetEulerZYX(eul_ang(2),eul_ang(1),eul_ang(0));
     return eul_ang;
+}
+
+inline Eigen::Matrix<double,3,3> quat_to_rotM(Eigen::Vector4d &_quat)
+{
+    KDL::Rotation r1 = KDL::Rotation::Quaternion(_quat(1),_quat(2),_quat(3),_quat(0));
+    return toEigen(r1);
+}
+
+inline Vector4d axisAng_to_quat(Eigen::Vector3d &_axis, double &_ang)
+{
+    Vector4d q(0.0,0.0,0.0,0.0);
+    q(0) = cos(_ang/2);
+    q.segment(1,3) = _axis*sin(_ang/2);
+    std::cout<<"q (loc): "<<q.transpose()<<std::endl;
+    return q;
+}
+
+inline Vector4d euler_to_axisAng(Eigen::Vector3d &_eul)
+{
+    Vector4d axisAng(0,0,0,0);
+    for(unsigned int jj=0; jj<3; jj++)
+    {
+        if(_eul(jj)>0)
+        {
+            axisAng(jj) = 1.0;
+            axisAng(3) = std::abs(_eul(jj));
+        }
+        else if(_eul(jj)<0)
+        {
+            axisAng(jj) = -1.0;
+            axisAng(3) = std::abs(_eul(jj));
+        }        
+        
+    }
+    return axisAng;
 }
 
 inline void computer_pos_ort_errors(const Eigen::Matrix<double, 6,1> &_des_pose,

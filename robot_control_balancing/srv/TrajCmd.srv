@@ -4,5 +4,8 @@ float64[] x_knots
 float64[] y_knots
 float64[] z_knots
 float64[] t_knots
+float64[] arcX_knots
+float64[] arcY_knots
+float64[] arcZ_knots
 bool move_cmd
 -----

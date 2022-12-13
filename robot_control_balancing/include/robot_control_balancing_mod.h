@@ -4,6 +4,7 @@
 #include <iostream>
 #include <fstream>
 #include <string>
+#include <chrono>
 #include <Eigen/Dense>
 #include <Eigen/Core>
 #include <Eigen/src/Core/DenseBase.h>
@@ -18,6 +19,7 @@
 #include "kdl_ros_control/kdl_planner.h"
 #include "kdl_parser/kdl_parser.hpp"
 #include "kdl_ros_control/utils.h"
+#include "kdl_ros_control/dataFilter.h"
 #include <OsqpEigen/OsqpEigen.h>
 
 
@@ -41,6 +43,7 @@ typedef Eigen::Triplet<double> T;
 
 using namespace Eigen;
 using namespace casadi;
+using namespace std::chrono;
 
 class robot_control_balancing_mod
 {
@@ -76,6 +79,8 @@ private:
     KDLController robCtrlr;
     QuinticPlanner quintic_traj;
     QuatQuinticPlan ort_quintic_traj;
+    ArcQuinticPlan quintic_arc_traj;
+    //dataFilter senData_filt;
     
     trajectory_point p;
     KDL::Frame des_pose;
@@ -85,7 +90,7 @@ private:
     double dt,t1,t2;
     double ini_time, final_time, current_time;
     double poly_a, poly_b, poly_c;
-    double obj_mass, s_linVel_norm, s_angVel_norm;
+    double obj_mass, s_linVel_norm, s_angVel_norm, s_linPos_norm, s_linOrt_norm;
     double f_coeff, quat_h;
     uint32_t execute_pose;
     uint32_t pose;
@@ -112,7 +117,9 @@ private:
     std::vector<Eigen::Vector3d> pos_knots;
     std::vector<Eigen::Vector3d> vel_knots;
     std::vector<Eigen::Vector3d> acc_knots;
+    std::vector<Eigen::Vector3d> arcAng_knots;
     std::vector<double> time_knots;
+    std::string traj_type;
 
 public:
 
@@ -190,6 +197,8 @@ public:
     
     void interp_quintic_ort_traj(double &_t, double &_dt);
     
+    void interp_quintic_arc_traj(double &_t, double &_dt);
+    
     void initialize_controller();
     
     void compute_Tau(double &_Kp, double &_Kd, const char *ctrl_type);
@@ -200,7 +209,7 @@ public:
     
     void pub_ffwd_cmd();
     
-    void get_obj_data(Eigen::Matrix<double, 5, 6> &_obj_data,Eigen::Matrix<double, 16, 1> &_lambda,Eigen::Matrix<double, 5,7> &_ffwd_data);
+    void get_obj_data(Eigen::Matrix<double, 7, 6> &_obj_data,Eigen::Matrix<double, 16, 1> &_lambda,Eigen::Matrix<double, 5,7> &_ffwd_data);
     
     void pub_obj_state();
 

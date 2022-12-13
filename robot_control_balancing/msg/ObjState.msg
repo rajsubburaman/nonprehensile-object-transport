@@ -5,6 +5,8 @@ float64[] con_force
 float64[6] b_fb
 float64[6] s_fb
 float64[6] b_fb_opt
+float64[6] s_fr
+float64[6] s_fr_opt
 float64[6] des_pose
 float64[6] des_twist
 float64[6] des_acc

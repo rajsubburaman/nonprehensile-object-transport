@@ -9,6 +9,7 @@
 #include "kdl_ros_control/kdl_planner.h"
 #include "kdl_parser/kdl_parser.hpp"
 #include "kdl_ros_control/utils.h"
+#include "kdl_ros_control/dataFilter.h"
 
 #include "ros/ros.h"
 #include "std_msgs/Float64.h"
@@ -25,7 +26,7 @@
 #define USE_ID_CTRL 1
 #define DEBUG 0
 #define SAVE_DATA 0
-#define ADAPTIVE_TILT 1
+#define ADAPTIVE_TILT 0
 
 
 robot_control_balancing_mod *robotCtrlBalMod = NULL;
@@ -63,7 +64,7 @@ int main(int argc, char **argv)
     robotCtrlBalMod->Init();
     
     // Rate
-    ros::Rate loop_rate(400);
+    ros::Rate loop_rate(300);
     
     
     double tray_offset = 0.0;  //0.00125
@@ -71,7 +72,7 @@ int main(int argc, char **argv)
     // Set object pose
     VectorXd obj_iniPose, obj_iniTwist;
     obj_iniPose = VectorXd::Zero(6);
-    obj_iniPose << 0.594973, -0.312973, 0.522153+tray_offset, 0.0, 0.0, 0.0;
+    obj_iniPose << 0.544977, -0.312994, 0.498106+tray_offset, 0.0, 0.0, 0.0;
     obj_iniTwist = VectorXd::Zero(6);
     
     if(robotCtrlBalMod->set_ObjState("transp_obj",obj_iniPose,obj_iniTwist))
@@ -122,8 +123,16 @@ int main(int argc, char **argv)
     robotCtrlBalMod->set_TargetPos(rel_target_pos);
 
     // Plan trajectory
-    double traj_duration = 1.0, acc_duration = 0.75, t = 0.0, init_time_slot = 0.0;
+    double traj_duration = 1.1, acc_duration = 0.75, t = 0.0, init_time_slot = 0.0;
     //robotCtrlBalMod->plan_trajectory(traj_duration,acc_duration,t);
+    
+    Vector4d q_chk(-0.7027,0,0,-0.7115);
+    Eigen::Vector3d eul_ang(0.0,0.0,0.0);
+    KDL::Rotation r3 = KDL::Rotation::Quaternion(q_chk(1),q_chk(2),q_chk(3),q_chk(0));
+    r3.GetEulerZYX(eul_ang(2),eul_ang(1),eul_ang(0));
+    std::cout<<"r3: "<<std::endl;
+    std::cout<<toEigen(r3)<<std::endl;
+    std::cout<<"eul ang(chk): "<<eul_ang.transpose()<<std::endl;
 
     // Activate Adaptive tilting
     #if ADAPTIVE_TILT
@@ -154,6 +163,7 @@ int main(int argc, char **argv)
     robotCtrlBalMod->pub_count = 1;
     while (ros::ok())
     {
+        //auto start_ini = high_resolution_clock::now(); 
         if (robotCtrlBalMod->robot_state_available)
         {
 
@@ -190,14 +200,14 @@ int main(int argc, char **argv)
                 }
                 else
                 {
-                    double hold_kp = 50;
-                    double hold_kd = 0.25*sqrt(hold_kp);
+                    double hold_kp = 60;
+                    double hold_kd = 1.5*sqrt(hold_kp);
                     robotCtrlBalMod->jointPD_Tau(hold_kp, hold_kd);
                 }
                 
                 #if USE_ID_CTRL
-                double Kp = 50.0;
-                double Kd = sqrt(Kp);
+                double Kp = 60.0;
+                double Kd = sqrt(Kp)*1.5;
                 std::cout<<"Using classical inverse dynamics control !!!"<<std::endl;
                 // Cartesian space inverse dynamics control
                 if(t==0)
@@ -222,7 +232,7 @@ int main(int argc, char **argv)
             {
                 
                 double hold_kp = 50;
-                double hold_kd = 0.25*sqrt(hold_kp);
+                double hold_kd = 0.75*sqrt(hold_kp);
                 robotCtrlBalMod->jointPD_Tau(hold_kp, hold_kd);
                 robotCtrlBalMod->pub_Tau("hold");              
                 robotCtrlBalMod->Extract_data();
@@ -232,6 +242,9 @@ int main(int argc, char **argv)
             loop_rate.sleep();
             
         }
+        /*auto stop_ini = high_resolution_clock::now();        
+        auto duration_ini = duration_cast<microseconds>(stop_ini-start_ini);
+        std::cout<<"total time: "<<duration_ini.count()<<" microseconds"<<std::endl;*/
     }
     robotCtrlBalMod->pauseSim();
 

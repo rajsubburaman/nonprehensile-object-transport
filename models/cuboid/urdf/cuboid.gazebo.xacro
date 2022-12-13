@@ -7,8 +7,8 @@
     <gazebo reference="${name}_link">
       <selfCollide>true</selfCollide>
       <material>Gazebo/Red</material>
-      <mu1>0.35</mu1>
-      <mu2>0.35</mu2>
+      <mu1>0.25</mu1>
+      <mu2>0.25</mu2>
       <kp value="1e6" />
       <kd value="1e3" />      
       

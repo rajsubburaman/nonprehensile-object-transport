@@ -40,7 +40,6 @@ struct quintic_traj_struct
  std::vector<double> time_vec;
 };
 
-
 struct ort_knot_limits
 {
   Eigen::Vector3d w_i, w_f, al_i, al_f;  
@@ -110,6 +109,40 @@ private:
     ort_interp_struct *quinticOrt;
 };
 
+class ArcQuinticPlan
+{
+public:
+    ArcQuinticPlan();
+    ~ArcQuinticPlan();
+    void create_arc_plan_struct(unsigned int &_n_traj, Eigen::Vector3d &_eff_ini, Eigen::Vector3d &_arc_center);
+    void arc_plan_init(double &_h, std::vector<Vector4d> &_q_vec, 
+                        std::vector<double> &_tvec, 
+                        std::vector<Eigen::Vector3d> &_wC, std::vector<Eigen::Vector3d>&_alC);
+    void arc_plan_interp(double &_t_k, double &_t_k_p1, unsigned int &_k,
+                          Eigen::Vector3d &_des_pos, Eigen::Vector3d &_des_vel, 
+                          Eigen::Vector3d &_des_acc, const char* _method);
+    void compute_qf_arc_deriv(double &_Nd_f, double &_Ndd_f);
+    void compute_arc_pk(double &_t_k, const char* _method);
+    void compute_arc_Ndd_k(double &_t_k);
+    void compute_arc_coeffs(Vector4d &_q_i, Vector4d &_qd_i, Vector4d &_qdd_i, 
+                        Vector4d &_qd_f, Vector4d &_qdd_f, double &_T_k);
+    void compute_q_arc_deriv(double &_t_inst, double &_t_i, Vector4d &_q_k_p1, 
+                               Vector4d &_qd_k_p1, Vector4d &_qdd_k_p1);
+    void compute_w_arc_deriv(Vector4d &_q, Vector4d &_qd, Vector4d &_qdd);
+    void get_linear_traj_comp(Eigen::Vector3d &_des_pos, Eigen::Vector3d &_des_vel, Eigen::Vector3d &_des_acc);
+    void get_arc_acc_limits(std::vector<Eigen::Vector3d> &_acc_limits,
+                            std::vector<Eigen::Vector3d> &_time_limits);
+    void quintic_arc_traj_est(double &_dt);
+    
+private:
+    double Nd_arc, Ndd_arc, h_arc, arc_radius;
+    Eigen::Vector3d p_CE, p_E0, p_C0;
+    unsigned int n_arc_traj, arc_traj_i, arc_count;
+    std::vector<double> t_vec_arc;
+    ort_interp_struct *quinticArc;
+    std::vector<Eigen::Vector3d> arc_acc_limits;
+    std::vector<Eigen::Vector3d> time_arc_acc_limits;  
+};
 
 class KDLPlanner
 {

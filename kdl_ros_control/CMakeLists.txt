@@ -132,6 +132,7 @@ add_library(${PROJECT_NAME} src/kdl_robot.cpp
     src/kdl_control.cpp
     src/kdl_object.cpp
     src/kdl_planner.cpp
+    src/dataFilter.cpp
     src/alglib/alglibinternal.cpp
     src/alglib/alglibmisc.cpp
     src/alglib/ap.cpp
