@@ -1,0 +1,362 @@
+<?xml version="1.0"?>
+<robot name="lbr_iiwa7" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- Import all Gazebo-customization elements, including Gazebo colors -->
+  <xacro:include filename="$(find lbr_iiwa7_description)/urdf/lbr_iiwa7.gazebo.xacro" />
+  <!-- Import Transmissions -->
+  <xacro:include filename="$(find lbr_iiwa7_description)/urdf/lbr_iiwa7.transmission.xacro" />
+  <!-- Include Utilities -->
+  <xacro:include filename="$(find lbr_iiwa7_description)/urdf/utilities.xacro" />
+
+  <!-- some constants -->
+ <!-- <xacro:property name="safety_controller_k_pos" value="100" />
+  <xacro:property name="safety_controller_k_vel" value="2" /> -->
+  <xacro:property name="joint_damping" value="0.1" />
+  
+  <!-- Real System Joint Velocity Limits -->
+  <!--xacro:property name="max_vel_J12" value="1.71"/>
+  <xacro:property name="max_vel_J3" value="1.745"/>
+  <xacro:property name="max_vel_J4" value="2.269"/>
+  <xacro:property name="max_vel_J5" value="2.443"/>
+  <xacro:property name="max_vel_J67" value="3.1416"/-->
+  
+  <!-- Joint Velocity Limits (for simulation) -->
+  <xacro:property name="max_vel_J12" value="2.71"/>
+  <xacro:property name="max_vel_J3" value="2.745"/>
+  <xacro:property name="max_vel_J4" value="2.269"/>
+  <xacro:property name="max_vel_J5" value="2.443"/>
+  <xacro:property name="max_vel_J67" value="3.1416"/>
+  
+  <xacro:property name="max_eff_J12" value="176"/>
+  <xacro:property name="max_eff_J345" value="110"/>
+  <xacro:property name="max_eff_J67" value="40"/>
+  
+  <!--xacro:property name="max_effort" value="320.0"/-->
+  <!--xacro:property name="max_velocity" value="5.0"/-->
+
+  <xacro:macro name="lbr_iiwa7" params="parent name hardware_interface *origin">
+
+    <!--joint between {parent} and link_0-->
+    <joint name="${parent}_joint" type="fixed">
+      <xacro:insert_block name="origin"/>
+      <parent link="${parent}"/>
+      <child link="${name}_link_0"/>
+    </joint>
+
+    <link name="${name}_link_0">
+      <inertial>
+        <origin xyz="-0.1 0 0.07" rpy="0 0 0"/>
+        <mass value="5"/>
+        <inertia ixx="0.05"  ixy="0"  ixz="0" iyy="0.06" iyz="0" izz="0.03" />
+      </inertial>
+
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <mesh filename="package://lbr_iiwa7_description/meshes/iiwa7/visual/link_0.stl"/>
+        </geometry>
+        <material name="Grey"/>
+      </visual>
+
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <mesh filename="package://lbr_iiwa7_description/meshes/iiwa7/collision/link_0.stl"/>
+        </geometry>
+        <material name="Grey"/>
+      </collision>
+
+      <!--self_collision_checking>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <capsule radius="0.15" length="0.25"/>
+        </geometry>
+      </self_collision_checking-->
+
+    </link>
+
+    <!-- joint between link_0 and link_1 -->
+    <joint name="${name}_joint_1" type="revolute">
+      <parent link="${name}_link_0"/>
+      <child link="${name}_link_1"/>
+      <origin xyz="0 0 0.15" rpy="0 0 0"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="${-170 * PI / 180}" upper="${170 * PI / 180}"
+             effort="${max_eff_J12}" velocity="${max_vel_J12}" />
+      <!--   <safety_controller soft_lower_limit="${-168 * M_PI / 180}"
+           soft_upper_limit="${168 * M_PI / 180}"
+           k_position="${safety_controller_k_pos}"
+           k_velocity="${safety_controller_k_vel}"/> -->
+      <dynamics damping="${joint_damping}"/>
+    </joint>
+
+    <link name="${name}_link_1">
+      <inertial>
+        <origin xyz="0.0084 0.0084 0.1389" rpy="0 0 0"/>
+        <mass value="4.2855"/>
+        <inertia ixx="0.0856"  ixy="-0.0113"  ixz="0.0089" iyy="0.0089" iyz="0.0164" izz="0.0171" />
+      </inertial>
+
+      <visual>
+        <origin xyz="0 0 0.0075" rpy="0 0 0"/>
+        <geometry>
+          <mesh filename="package://lbr_iiwa7_description/meshes/iiwa7/visual/link_1.stl"/>
+        </geometry>
+        <material name="Orange"/>
+      </visual>
+
+      <collision>
+        <origin xyz="0 0 0.0075" rpy="0 0 0"/>
+        <geometry>
+          <mesh filename="package://lbr_iiwa7_description/meshes/iiwa7/collision/link_1.stl"/>
+        </geometry>
+        <material name="Orange"/>
+      </collision>
+    </link>
+
+    <!-- joint between link_1 and link_2 -->
+    <joint name="${name}_joint_2" type="revolute">
+      <parent link="${name}_link_1"/>
+      <child link="${name}_link_2"/>
+      <!--origin xyz="0 0 0.19" rpy="${PI / 2}   0 ${PI}"/-->
+      <origin xyz="0 0 0.19" rpy="${PI / 2}   0 ${PI}"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="${-120 * PI / 180}" upper="${120 * PI / 180}"
+             effort="${max_eff_J12}" velocity="${max_vel_J12}" />
+      <!-- <safety_controller soft_lower_limit="${-118 * PI / 180}"
+           soft_upper_limit="${118 * PI / 180}"
+           k_position="${safety_controller_k_pos}"
+           k_velocity="${safety_controller_k_vel}"/> -->
+      <dynamics damping="${joint_damping}"/>
+    </joint>
+
+    <link name="${name}_link_2">
+      <inertial>
+        <origin xyz="-0.0030 0.1203 0.0477" rpy="0 0 0"/>
+        <mass value="5.6284"/>
+        <inertia ixx="0.0775"  ixy="0.0021"  ixz="-0.0150" iyy="0.0503" iyz="-0.0009" izz="0.0592" />
+      </inertial>
+
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <mesh filename="package://lbr_iiwa7_description/meshes/iiwa7/visual/link_2.stl"/>
+        </geometry>
+        <material name="Orange"/>
+      </visual>
+
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <mesh filename="package://lbr_iiwa7_description/meshes/iiwa7/collision/link_2.stl"/>
+        </geometry>
+        <material name="Orange"/>
+      </collision>
+    </link>
+
+    <!-- joint between link_2 and link_3 -->
+    <joint name="${name}_joint_3" type="revolute">
+      <parent link="${name}_link_2"/>
+      <child link="${name}_link_3"/>
+      <origin xyz="0 0.184 0" rpy="${PI / 2} 0 ${PI}"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="${-170 * PI / 180}" upper="${170 * PI / 180}"
+             effort="${max_eff_J345}" velocity="${max_vel_J3}" />
+      <!-- <safety_controller soft_lower_limit="${-118 * PI / 180}"
+           soft_upper_limit="${118 * PI / 180}"
+           k_position="${safety_controller_k_pos}"
+           k_velocity="${safety_controller_k_vel}"/> -->
+      <dynamics damping="${joint_damping}"/>
+    </joint>
+
+    <link name="${name}_link_3">
+      <inertial>
+        <origin xyz="0.0059 0.0058 0.1123" rpy="0 0 0"/>
+        <mass value="3.0690"/>
+        <inertia ixx="0.0380"  ixy="0.0093"  ixz="-0.0086" iyy="0.0133" iyz="-0.0018" izz="0.0214" />
+      </inertial>
+
+      <visual>
+        <!--origin xyz="0 0 -0.026" rpy="0 0 0"/-->
+        <origin xyz="0 0 0.0" rpy="0 0 0"/>
+        <geometry>
+          <mesh filename="package://lbr_iiwa7_description/meshes/iiwa7/visual/link_3.stl"/>
+        </geometry>
+        <material name="Orange"/>
+      </visual>
+
+      <collision>
+        <!--origin xyz="0 0 -0.026" rpy="0 0 0"/-->
+        <origin xyz="0 0 0.0" rpy="0 0 0"/>
+        <geometry>
+          <mesh filename="package://lbr_iiwa7_description/meshes/iiwa7/collision/link_3.stl"/>
+        </geometry>
+        <material name="Orange"/>
+      </collision>
+    </link>
+
+   <!-- joint between link_3 and link_4 -->
+    <joint name="${name}_joint_4" type="revolute">
+      <parent link="${name}_link_3"/>
+      <child link="${name}_link_4"/>
+      <origin xyz="0 0 0.216" rpy="${PI / 2} 0 0"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="${-120 * PI / 180}" upper="${120 * PI / 180}"
+             effort="${max_eff_J345}" velocity="${max_vel_J4}" />
+      <!-- <safety_controller soft_lower_limit="${-118 * PI / 180}"
+           soft_upper_limit="${118 * PI / 180}"
+           k_position="${safety_controller_k_pos}"
+           k_velocity="${safety_controller_k_vel}"/> -->
+      <dynamics damping="${joint_damping}"/>
+    </joint>
+
+    <link name="${name}_link_4">
+      <inertial>
+        <origin xyz="-0.0032 0.1122 0.0134" rpy="0 0 0"/>
+        <mass value="3.2644"/>
+        <inertia ixx="0.0256"  ixy="-0.0145"  ixz="0.0097" iyy="0.0303" iyz="0.0049" izz="0.0459" />
+      </inertial>
+
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <mesh filename="package://lbr_iiwa7_description/meshes/iiwa7/visual/link_4.stl"/>
+        </geometry>
+        <material name="Orange"/>
+      </visual>
+
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <mesh filename="package://lbr_iiwa7_description/meshes/iiwa7/collision/link_4.stl"/>
+        </geometry>
+        <material name="Orange"/>
+      </collision>
+    </link>
+
+    <!-- joint between link_4 and link_5 -->
+    <joint name="${name}_joint_5" type="revolute">
+      <parent link="${name}_link_4"/>
+      <child link="${name}_link_5"/>
+      <origin xyz="0 0.184 0" rpy="${-PI / 2} ${PI} 0"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="${-170 * PI / 180}" upper="${170 * PI / 180}"
+             effort="${max_eff_J345}" velocity="${max_vel_J5}" />
+      <!-- <safety_controller soft_lower_limit="${-118 * PI / 180}"
+           soft_upper_limit="${118 * PI / 180}"
+           k_position="${safety_controller_k_pos}"
+           k_velocity="${safety_controller_k_vel}"/> -->
+      <dynamics damping="${joint_damping}"/>
+    </joint>
+
+    <link name="${name}_link_5">
+      <inertial>
+        <origin xyz="-0.0009 0.0213 0.0555" rpy="0 0 0"/>
+        <mass value="3.3346"/>
+        <inertia ixx="0.0631"  ixy="-0.0077"  ixz="0.0065" iyy="0.0627" iyz="0.0114" izz="0.0138" />
+      </inertial>
+
+      <visual>
+        <!--origin xyz="0 0 -0.026" rpy="0 0 0"/-->
+        <origin xyz="0 0 0.0" rpy="0 0 0"/>
+        <geometry>
+          <mesh filename="package://lbr_iiwa7_description/meshes/iiwa7/visual/link_5.stl"/>
+        </geometry>
+        <material name="Orange"/>
+      </visual>
+
+      <collision>
+        <!--origin xyz="0 0 -0.026" rpy="0 0 0"/-->
+        <origin xyz="0 0 0.0" rpy="0 0 0"/>
+        <geometry>
+          <mesh filename="package://lbr_iiwa7_description/meshes/iiwa7/collision/link_5.stl"/>
+        </geometry>
+        <material name="Orange"/>
+      </collision>
+    </link>
+
+ <!-- joint between link_5 and link_6 -->
+    <joint name="${name}_joint_6" type="revolute">
+      <parent link="${name}_link_5"/>
+      <child link="${name}_link_6"/>
+      <origin xyz="0 0.06070 0.216" rpy="${PI / 2} 0 0"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="${-120 * PI / 180}" upper="${120 * PI / 180}"
+             effort="${max_eff_J67}" velocity="${max_vel_J67}" />
+      <!-- <safety_controller soft_lower_limit="${-118 * PI / 180}"
+           soft_upper_limit="${118 * PI / 180}"
+           k_position="${safety_controller_k_pos}"
+           k_velocity="${safety_controller_k_vel}"/> -->
+      <dynamics damping="${joint_damping}"/>
+    </joint>
+
+    <link name="${name}_link_6">
+      <inertial>
+        <origin xyz="0.0006 0.0256 -0.0045" rpy="0 0 0"/>
+        <mass value="2.5410"/>
+        <inertia ixx="0.0347"  ixy="0.0091"  ixz="-0.0069" iyy="0.02" iyz="0.0094" izz="0.0333" />
+      </inertial>
+
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <mesh filename="package://lbr_iiwa7_description/meshes/iiwa7/visual/link_6.stl"/>
+        </geometry>
+        <material name="Orange"/>
+      </visual>
+
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <mesh filename="package://lbr_iiwa7_description/meshes/iiwa7/collision/link_6.stl"/>
+        </geometry>
+        <material name="Orange"/>
+      </collision>
+    </link>
+
+ <!-- joint between link_6 and link_7 -->
+    <joint name="${name}_joint_7" type="revolute">
+      <parent link="${name}_link_6"/>
+      <child link="${name}_link_7"/>
+      <origin xyz="0 0.081 0.06070" rpy="${- PI / 2} ${PI} 0"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="${-175 * PI / 180}" upper="${175 * PI / 180}"
+             effort="${max_eff_J67}" velocity="${max_vel_J67}" />
+      <!-- <safety_controller soft_lower_limit="${-118 * PI / 180}"
+           soft_upper_limit="${118 * PI / 180}"
+           k_position="${safety_controller_k_pos}"
+           k_velocity="${safety_controller_k_vel}"/> -->
+      <dynamics damping="${joint_damping}"/>
+    </joint>
+
+    <link name="${name}_link_7">
+      <inertial>
+        <origin xyz="-0.0260 -0.0016 0.0253" rpy="0 0 0"/>
+        <mass value="0.2657"/>
+        <inertia ixx="0.0106"  ixy="-0.0005"  ixz="-0.00001" iyy="0.0104" iyz="0.0" izz="0.01" />
+      </inertial>
+
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <mesh filename="package://lbr_iiwa7_description/meshes/iiwa7/visual/link_7.stl"/>
+        </geometry>
+        <material name="Grey"/>
+      </visual>
+
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <mesh filename="package://lbr_iiwa7_description/meshes/iiwa7/collision/link_7.stl"/>
+        </geometry>
+        <material name="Grey"/>
+      </collision>
+    </link>
+
+    <!--Extensions -->
+    <xacro:lbr_iiwa7_gazebo name="${name}" />
+    <xacro:lbr_iiwa7_transmission name="${name}" hardware_interface="${hardware_interface}"/>
+
+  </xacro:macro>
+
+</robot>

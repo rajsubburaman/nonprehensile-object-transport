@@ -23,10 +23,12 @@
 #include <robot_control_balancing_mod.h>
 
 #define USE_OSC_CTRL 0
+#define USE_OSC_QP 0
 #define USE_ID_CTRL 1
 #define DEBUG 0
 #define SAVE_DATA 0
 #define ADAPTIVE_TILT 0
+#define ROB_TYPE "lbr7"
 
 
 robot_control_balancing_mod *robotCtrlBalMod = NULL;
@@ -60,6 +62,7 @@ int main(int argc, char **argv)
     ros::NodeHandle n;
         
     robotCtrlBalMod = new robot_control_balancing_mod();
+    robotCtrlBalMod->ROB_MODEL = ROB_TYPE; 
     std::cout<<"Exits constructor !!!"<<std::endl;
     robotCtrlBalMod->Init();
     
@@ -73,6 +76,7 @@ int main(int argc, char **argv)
     VectorXd obj_iniPose, obj_iniTwist;
     obj_iniPose = VectorXd::Zero(6);
     obj_iniPose << 0.544977, -0.312994, 0.498106+tray_offset, 0.0, 0.0, 0.0;
+    //obj_iniPose << 0.544977, -0.312994, 0.518106+tray_offset, 0.0, 0.0, 0.0;
     obj_iniTwist = VectorXd::Zero(6);
     
     if(robotCtrlBalMod->set_ObjState("transp_obj",obj_iniPose,obj_iniTwist))
@@ -103,7 +107,7 @@ int main(int argc, char **argv)
 
     // Create robot
     KDLRobot robot = createRobot(n);
-    robotCtrlBalMod->get_robModel(robot);
+    robotCtrlBalMod->get_robModel(robot,ROB_TYPE);
     robotCtrlBalMod->update_robotModel();
 
     // Add end-effector
@@ -123,7 +127,7 @@ int main(int argc, char **argv)
     robotCtrlBalMod->set_TargetPos(rel_target_pos);
 
     // Plan trajectory
-    double traj_duration = 1.1, acc_duration = 0.75, t = 0.0, init_time_slot = 0.0;
+    double traj_duration = 0.85, acc_duration = 0.75, t = 0.0, init_time_slot = 0.0;
     //robotCtrlBalMod->plan_trajectory(traj_duration,acc_duration,t);
     
     Vector4d q_chk(-0.7027,0,0,-0.7115);
@@ -146,6 +150,8 @@ int main(int argc, char **argv)
 
     // Gains
     double Kp = 50.0, Kd = sqrt(Kp)*1.5;
+    double hold_kp = 60; double hold_kd = 1.5*sqrt(hold_kp);
+    double ID_Kp = 60.0; double ID_Kd = sqrt(ID_Kp)*1.5;
 
 #if SAVE_DATA
     std::string robot_file_name = "robot_" + std::to_string(i*spatial_step) + "_" + std::to_string(j*spatial_step) + ".txt";
@@ -195,26 +201,31 @@ int main(int argc, char **argv)
                 if(robotCtrlBalMod->ROB_MOVE)
                 {
                     #if USE_OSC_CTRL
+                        #if USE_OSC_QP
+                            robotCtrlBalMod->QP_Optimize = true;
+                        #else
+                            robotCtrlBalMod->QP_Optimize = false;
+                        #endif    
                     robotCtrlBalMod->compute_Tau(Kp,Kd,"OSC_CTRL");
                     #endif //USE_OSC_CTRL
                 }
                 else
                 {
-                    double hold_kp = 60;
-                    double hold_kd = 1.5*sqrt(hold_kp);
+                    /*double hold_kp = 60;
+                    double hold_kd = 1.5*sqrt(hold_kp);*/
                     robotCtrlBalMod->jointPD_Tau(hold_kp, hold_kd);
                 }
                 
                 #if USE_ID_CTRL
-                double Kp = 60.0;
-                double Kd = sqrt(Kp)*1.5;
+                /*double Kp = 60.0;
+                double Kd = sqrt(Kp)*1.5;*/
                 std::cout<<"Using classical inverse dynamics control !!!"<<std::endl;
                 // Cartesian space inverse dynamics control
                 if(t==0)
                     robotCtrlBalMod->JOINT_POS = false;
                 else
                     robotCtrlBalMod->JOINT_POS = true;
-                robotCtrlBalMod->compute_Tau(Kp,Kd,"ID_CTRL");
+                robotCtrlBalMod->compute_Tau(ID_Kp,ID_Kd,"ID_CTRL");
                 #endif
                 
                 if(robotCtrlBalMod->ROB_MOVE)
@@ -231,8 +242,8 @@ int main(int argc, char **argv)
             else
             {
                 
-                double hold_kp = 50;
-                double hold_kd = 0.75*sqrt(hold_kp);
+                hold_kp = 50;
+                hold_kd = 0.75*sqrt(hold_kp);
                 robotCtrlBalMod->jointPD_Tau(hold_kp, hold_kd);
                 robotCtrlBalMod->pub_Tau("hold");              
                 robotCtrlBalMod->Extract_data();

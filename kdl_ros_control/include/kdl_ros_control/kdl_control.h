@@ -44,11 +44,11 @@ public:
                                       Eigen::Matrix<double, 6,1> &_desObjVel,
                                       Eigen::Matrix<double, 6,1> &_desObjAcc,
                                       double &Kp, double &Kd, double &_dt,
-                                      Eigen::Matrix<double, 7,1> &_q_ffwd,
-                                      Eigen::Matrix<double, 7,1> &_qd_ffwd,
+                                      double &_ort_kp, double &_ort_kd, double &_jnt_damp,
+                                      double &_elb_kp, double &_elb_kd,
                                       Eigen::Matrix<double, 7, 6> &_obj_data,
                                       Eigen::Matrix<double, 16,1> &_lambda,
-                                      Eigen::Matrix<double, 5,7> &_ffwd_data);
+                                      bool &_qp_optimize);
     
 
 private:

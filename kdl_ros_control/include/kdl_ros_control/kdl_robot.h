@@ -27,6 +27,9 @@
 #include <iostream>
 #include <sstream>
 
+typedef Eigen::Matrix<double,7,1> Vector7d;
+
+
 class KDLRobot
 {
 
@@ -40,9 +43,13 @@ public:
     unsigned int getNrSgmts();
     void addEE(const KDL::Frame &_f_tip);
     void addObj(KDLObject &_obj);
+    void setJointLimits(const char *_rob_type);
 
     // joints
     Eigen::MatrixXd getJntLimits();
+    Vector7d getJntVelLimits();
+    Vector7d getJntTauLimits();
+    Vector7d getJntPosLimits();
     Eigen::MatrixXd getJsim();
     Eigen::MatrixXd getCoriolisMatrix();
     Eigen::VectorXd getCoriolis();
@@ -154,6 +161,8 @@ private:
     KDL::JntArray grav_;
     KDL::JntArray q_min_;
     KDL::JntArray q_max_;
+    KDL::JntArray qd_lim_;
+    KDL::JntArray tau_lim_;
     Eigen::VectorXd q_fix_;
     KDL::JntArray q_est;
     KDL::JntArray qd_est;

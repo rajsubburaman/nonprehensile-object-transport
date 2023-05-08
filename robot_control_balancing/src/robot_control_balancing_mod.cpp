@@ -18,13 +18,20 @@ robot_control_balancing_mod::robot_control_balancing_mod()
     tau = VectorXd::Zero(7);
     q_final = VectorXd::Zero(7);
     
-    f_coeff = 0.2;
+    ort_kp = 600.0; ort_kd = std::sqrt(ort_kp);
+    elb_kp = 100.0; elb_kd = std::sqrt(elb_kp);
+    jnt_damp = -35.0;
+    
+    f_coeff = 0.35;
     quat_h = 0.002;
     traj_plan_ready = false;
     ROB_MOVE = true;
     JOINT_POS = false;
     TRAJ_ENABLED = false;
     traj_type = "Single";
+    
+    QP_Optimize = true;
+    ROB_MODEL = "lbr7";
     
     //senData_filt = dataFilter();
 //     testCasadi();
@@ -74,21 +81,42 @@ void robot_control_balancing_mod::init_Param()
 
 void robot_control_balancing_mod::init_Subs()
 {
-    joint_state_sub = n.subscribe("/lbr_iiwa7/joint_states", 1, &robot_control_balancing_mod::jointState_Callback, this);
+    if(ROB_MODEL=="lbr14")
+        joint_state_sub = n.subscribe("/lbr_iiwa/joint_states", 1, &robot_control_balancing_mod::jointState_Callback, this);
+    else
+        joint_state_sub = n.subscribe("/lbr_iiwa7/joint_states", 1, &robot_control_balancing_mod::jointState_Callback, this);
     object_state_sub = n.subscribe("/gazebo/link_states", 1, &robot_control_balancing_mod::objectState_Callback, this);
 }
 
 void robot_control_balancing_mod::init_Pubs()
 {
-    joint1_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa7/lbr_iiwa7_joint_1_effort_controller/command", 1);
-    joint2_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa7/lbr_iiwa7_joint_2_effort_controller/command", 1);
-    joint3_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa7/lbr_iiwa7_joint_3_effort_controller/command", 1);
-    joint4_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa7/lbr_iiwa7_joint_4_effort_controller/command", 1);
-    joint5_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa7/lbr_iiwa7_joint_5_effort_controller/command", 1);
-    joint6_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa7/lbr_iiwa7_joint_6_effort_controller/command", 1);
-    joint7_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa7/lbr_iiwa7_joint_7_effort_controller/command", 1);
+    if(ROB_MODEL=="lbr14")
+    {
+        joint1_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa/lbr_iiwa_joint_1_effort_controller/command", 1);
+        joint2_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa/lbr_iiwa_joint_2_effort_controller/command", 1);
+        joint3_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa/lbr_iiwa_joint_3_effort_controller/command", 1);
+        joint4_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa/lbr_iiwa_joint_4_effort_controller/command", 1);
+        joint5_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa/lbr_iiwa_joint_5_effort_controller/command", 1);
+        joint6_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa/lbr_iiwa_joint_6_effort_controller/command", 1);
+        joint7_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa/lbr_iiwa_joint_7_effort_controller/command", 1);
+    }
+    else
+    {
+        joint1_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa7/lbr_iiwa7_joint_1_effort_controller/command", 1);
+        joint2_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa7/lbr_iiwa7_joint_2_effort_controller/command", 1);
+        joint3_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa7/lbr_iiwa7_joint_3_effort_controller/command", 1);
+        joint4_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa7/lbr_iiwa7_joint_4_effort_controller/command", 1);
+        joint5_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa7/lbr_iiwa7_joint_5_effort_controller/command", 1);
+        joint6_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa7/lbr_iiwa7_joint_6_effort_controller/command", 1);
+        joint7_effort_pub = n.advertise<std_msgs::Float64>("/lbr_iiwa7/lbr_iiwa7_joint_7_effort_controller/command", 1);
+    }
+        
+    
     obj_state_pub = n.advertise<robot_control_balancing::ObjState>("/cuboid/obj_state", 1);
-    ffwd_cmd_pub = n.advertise<custom_msg::FfwdCmd>("/lbr_iiwa7/feedfwd_cmd",1);
+    if(ROB_MODEL=="lbr14")
+        ffwd_cmd_pub = n.advertise<custom_msg::FfwdCmd>("/lbr_iiwa/feedfwd_cmd",1);
+    else
+        ffwd_cmd_pub = n.advertise<custom_msg::FfwdCmd>("/lbr_iiwa7/feedfwd_cmd",1);
 }
 
 void robot_control_balancing_mod::init_Srvs()
@@ -447,9 +475,10 @@ void robot_control_balancing_mod::createRobot()
     end_block("createRobot");
 }
 
-void robot_control_balancing_mod::get_robModel(KDLRobot &_rob_mod)
+void robot_control_balancing_mod::get_robModel(KDLRobot &_rob_mod, const char *_rob_type)
 {
     rob_mod = _rob_mod;
+    rob_mod.setJointLimits(_rob_type);
 }
 
 void robot_control_balancing_mod::createObject()
@@ -488,11 +517,17 @@ bool robot_control_balancing_mod::set_ObjState(const char *_obj_type, VectorXd &
     
     if(obj_type == "transp_obj")
     {
-        obj_init_state.request.link_state.link_name = "lbr_iiwa7::cuboid_link";
+        if(ROB_MODEL=="lbr14")
+            obj_init_state.request.link_state.link_name = "lbr_iiwa::cuboid_link";
+        else
+            obj_init_state.request.link_state.link_name = "lbr_iiwa7::cuboid_link";
     }
     else if (obj_type == "transp_tray")
     {
-        obj_init_state.request.link_state.link_name = "lbr_iiwa7::tray_link";
+        if(ROB_MODEL=="lbr14")
+            obj_init_state.request.link_state.link_name = "lbr_iiwa::tray_link";
+        else
+            obj_init_state.request.link_state.link_name = "lbr_iiwa7::tray_link";
     }
     
     obj_init_state.request.link_state.twist.linear.x = _obj_twist[0];
@@ -516,15 +551,31 @@ bool robot_control_balancing_mod::set_ObjState(const char *_obj_type, VectorXd &
 bool robot_control_balancing_mod::set_robIniConfig(VectorXd &_jointV)
 {
     //start_block("set_robIniConfig");
-    robot_init_config.request.model_name = "lbr_iiwa7";
-    robot_init_config.request.urdf_param_name = "robot_description";
-    robot_init_config.request.joint_names.push_back("lbr_iiwa7_joint_1");
-    robot_init_config.request.joint_names.push_back("lbr_iiwa7_joint_2");
-    robot_init_config.request.joint_names.push_back("lbr_iiwa7_joint_3");
-    robot_init_config.request.joint_names.push_back("lbr_iiwa7_joint_4");
-    robot_init_config.request.joint_names.push_back("lbr_iiwa7_joint_5");
-    robot_init_config.request.joint_names.push_back("lbr_iiwa7_joint_6");
-    robot_init_config.request.joint_names.push_back("lbr_iiwa7_joint_7");
+    if(ROB_MODEL=="lbr14")
+    {
+        robot_init_config.request.model_name = "lbr_iiwa";
+        robot_init_config.request.urdf_param_name = "robot_description";
+        robot_init_config.request.joint_names.push_back("lbr_iiwa_joint_1");
+        robot_init_config.request.joint_names.push_back("lbr_iiwa_joint_2");
+        robot_init_config.request.joint_names.push_back("lbr_iiwa_joint_3");
+        robot_init_config.request.joint_names.push_back("lbr_iiwa_joint_4");
+        robot_init_config.request.joint_names.push_back("lbr_iiwa_joint_5");
+        robot_init_config.request.joint_names.push_back("lbr_iiwa_joint_6");
+        robot_init_config.request.joint_names.push_back("lbr_iiwa_joint_7");
+    }
+    else
+    {
+        robot_init_config.request.model_name = "lbr_iiwa7";
+        robot_init_config.request.urdf_param_name = "robot_description";
+        robot_init_config.request.joint_names.push_back("lbr_iiwa7_joint_1");
+        robot_init_config.request.joint_names.push_back("lbr_iiwa7_joint_2");
+        robot_init_config.request.joint_names.push_back("lbr_iiwa7_joint_3");
+        robot_init_config.request.joint_names.push_back("lbr_iiwa7_joint_4");
+        robot_init_config.request.joint_names.push_back("lbr_iiwa7_joint_5");
+        robot_init_config.request.joint_names.push_back("lbr_iiwa7_joint_6");
+        robot_init_config.request.joint_names.push_back("lbr_iiwa7_joint_7");
+    }
+    
     robot_init_config.request.joint_positions.push_back(_jointV[0]);
     robot_init_config.request.joint_positions.push_back(_jointV[1]);
     robot_init_config.request.joint_positions.push_back(_jointV[2]);
@@ -541,7 +592,10 @@ bool robot_control_balancing_mod::set_robIniConfig(VectorXd &_jointV)
 
 bool robot_control_balancing_mod::get_ObjDynProp(double &_obj_mass, Matrix3d &_obj_inertia)
 {
-    obj_dyn_prop.request.link_name = "lbr_iiwa7::cuboid_link";
+    if(ROB_MODEL=="lbr14")
+        obj_dyn_prop.request.link_name = "lbr_iiwa::cuboid_link";
+    else
+        obj_dyn_prop.request.link_name = "lbr_iiwa7::cuboid_link";
     if(obj_get_dyn_srv.call(obj_dyn_prop))
     {
         ROS_INFO("Object dynamic properties retrieved.");
@@ -1004,16 +1058,13 @@ void robot_control_balancing_mod::compute_Tau(double &_Kp, double &_Kd, const ch
     auto start = high_resolution_clock::now();
     if(controller_type=="OSC_CTRL")
     {    
-//         std::cout<<"Using shared control !!!"<<std::endl;
-//         tau = robCtrlr.sharedCntr(des_pose, des_cart_vel, des_cart_acc, _Kp, _Kd, obj_data);
-//         std::cout<<"tau (shared): "<<tau.transpose()<<std::endl;         
-        
-        tau = robCtrlr.oscCtrl(pose_d,twist_d,acc_d,_Kp,_Kd,dt,q_ffwd,qd_ffwd,obj_data,lambda,ffwd_data);
+//      std::cout<<"Using shared control !!!"<<std::endl;        
+        tau = robCtrlr.oscCtrl(pose_d,twist_d,acc_d,_Kp,_Kd,dt,ort_kp,ort_kd,jnt_damp,elb_kp,elb_kd,obj_data,lambda,QP_Optimize);
         
     }
     else if(controller_type=="ID_CTRL")
     {
-        std::cout<<"Using inverse dynamics control !!!"<<std::endl;
+        //std::cout<<"Using inverse dynamics control !!!"<<std::endl;
         tau = robCtrlr.idCntr(des_pose, des_cart_vel, des_cart_acc, _Kp, _Kd,dt,JOINT_POS);
     }
     else

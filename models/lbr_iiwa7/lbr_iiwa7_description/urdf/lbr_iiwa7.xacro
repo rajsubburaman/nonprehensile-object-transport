@@ -11,7 +11,7 @@
   <!-- some constants -->
  <!-- <xacro:property name="safety_controller_k_pos" value="100" />
   <xacro:property name="safety_controller_k_vel" value="2" /> -->
-  <xacro:property name="joint_damping" value="0.1" />
+  <xacro:property name="joint_damping" value="0.0" />
   
   <!-- Real System Joint Velocity Limits -->
   <!--xacro:property name="max_vel_J12" value="1.71"/>
@@ -92,9 +92,9 @@
 
     <link name="${name}_link_1">
       <inertial>
-        <origin xyz="0.0084 0.0084 0.1389" rpy="0 0 0"/>
-        <mass value="4.2855"/>
-        <inertia ixx="0.0856"  ixy="-0.0113"  ixz="0.0089" iyy="0.0089" iyz="0.0164" izz="0.0171" />
+        <origin xyz="0.0080 0.0080 0.1049" rpy="0 0 0"/>
+        <mass value="1.9739"/>
+        <inertia ixx="0.0836"  ixy="-0.0100"  ixz="0.0045" iyy="0.0836" iyz="0.0045" izz="0.0116" />
       </inertial>
 
       <visual>
@@ -132,9 +132,9 @@
 
     <link name="${name}_link_2">
       <inertial>
-        <origin xyz="-0.0030 0.1203 0.0477" rpy="0 0 0"/>
-        <mass value="5.6284"/>
-        <inertia ixx="0.0775"  ixy="0.0021"  ixz="-0.0150" iyy="0.0503" iyz="-0.0009" izz="0.0592" />
+        <origin xyz="-0.0025 0.1354 0.0559" rpy="0 0 0"/>
+        <mass value="4.7459"/>
+        <inertia ixx="0.0699"  ixy="0.0016"  ixz="-0.0073" iyy="0.0503" iyz="-0.0002" izz="0.0537" />
       </inertial>
 
       <visual>
@@ -171,9 +171,9 @@
 
     <link name="${name}_link_3">
       <inertial>
-        <origin xyz="0.0059 0.0058 0.1123" rpy="0 0 0"/>
+        <origin xyz="0.0057 -0.0009 0.1469" rpy="0 0 0"/>
         <mass value="3.0690"/>
-        <inertia ixx="0.0380"  ixy="0.0093"  ixz="-0.0086" iyy="0.0133" iyz="-0.0018" izz="0.0214" />
+        <inertia ixx="0.0329"  ixy="0.0061"  ixz="-0.0012" iyy="0.0117" iyz="0.0002" izz="0.0145" />
       </inertial>
 
       <visual>
@@ -212,9 +212,9 @@
 
     <link name="${name}_link_4">
       <inertial>
-        <origin xyz="-0.0032 0.1122 0.0134" rpy="0 0 0"/>
+        <origin xyz="-0.0035 0.1282 0.0076" rpy="0 0 0"/>
         <mass value="3.2644"/>
-        <inertia ixx="0.0256"  ixy="-0.0145"  ixz="0.0097" iyy="0.0303" iyz="0.0049" izz="0.0459" />
+        <inertia ixx="0.0296"  ixy="-0.0140"  ixz="0.0095" iyy="0.0233" iyz="0.0032" izz="0.0458" />
       </inertial>
 
       <visual>
@@ -251,9 +251,9 @@
 
     <link name="${name}_link_5">
       <inertial>
-        <origin xyz="-0.0009 0.0213 0.0555" rpy="0 0 0"/>
-        <mass value="3.3346"/>
-        <inertia ixx="0.0631"  ixy="-0.0077"  ixz="0.0065" iyy="0.0627" iyz="0.0114" izz="0.0138" />
+        <origin xyz="0.0013 -0.0049 -0.0023" rpy="0 0 0"/>
+        <mass value="2.3384"/>
+        <inertia ixx="0.0390"  ixy="-0.0051"  ixz="0.0010" iyy="0.0346" iyz="0.0025" izz="0.0103" />
       </inertial>
 
       <visual>
@@ -292,9 +292,9 @@
 
     <link name="${name}_link_6">
       <inertial>
-        <origin xyz="0.0006 0.0256 -0.0045" rpy="0 0 0"/>
-        <mass value="2.5410"/>
-        <inertia ixx="0.0347"  ixy="0.0091"  ixz="-0.0069" iyy="0.02" iyz="0.0094" izz="0.0333" />
+        <origin xyz="0.0003 0.0216 0.0207" rpy="0 0 0"/>
+        <mass value="3.4312"/>
+        <inertia ixx="0.0272"  ixy="0.0061"  ixz="-0.0046" iyy="0.0172" iyz="0.0076" izz="0.0280" />
       </inertial>
 
       <visual>
@@ -331,9 +331,9 @@
 
     <link name="${name}_link_7">
       <inertial>
-        <origin xyz="-0.0260 -0.0016 0.0253" rpy="0 0 0"/>
-        <mass value="0.2657"/>
-        <inertia ixx="0.0106"  ixy="-0.0005"  ixz="-0.00001" iyy="0.0104" iyz="0.0" izz="0.01" />
+        <origin xyz="-0.0385 0.0034 0.0253" rpy="0 0 0"/>
+        <mass value="0.1772"/>
+        <inertia ixx="0.0105"  ixy="-0.0004"  ixz="-0.00001" iyy="0.0103" iyz="0.0" izz="0.0100" />
       </inertial>
 
       <visual>

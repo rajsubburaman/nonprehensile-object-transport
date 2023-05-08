@@ -91,6 +91,7 @@ private:
     double ini_time, final_time, current_time;
     double poly_a, poly_b, poly_c;
     double obj_mass, s_linVel_norm, s_angVel_norm, s_linPos_norm, s_linOrt_norm;
+    double ort_kp, ort_kd, elb_kp, elb_kd, jnt_damp;
     double f_coeff, quat_h;
     uint32_t execute_pose;
     uint32_t pose;
@@ -167,7 +168,7 @@ public:
 
     void createRobot();
     
-    void get_robModel(KDLRobot &_rob_mod);
+    void get_robModel(KDLRobot &_rob_mod, const char *_rob_type);
     
     void createObject();
     
@@ -220,6 +221,10 @@ public:
     bool pose_check();
 
     bool robot_state_available, obj_state_available, traj_plan_ready, ROB_MOVE, JOINT_POS, TRAJ_ENABLED, ENABLE_TILT;
+    
+    bool QP_Optimize;
+    
+    std::string ROB_MODEL;
     
     unsigned int pub_count;
 

@@ -51,6 +51,10 @@ KDLRobot::KDLRobot(KDL::Tree &robot_tree)
     q_max_.data.resize(n_);
     q_min_.data << -2.96,-2.09,-2.96,-2.09,-2.96,-2.09,-2.96; //-2*M_PI,-2*M_PI;//
     q_max_.data <<  2.96,2.09,2.96,2.09,2.96,2.09,2.96; //2*M_PI, 2*M_PI;
+    qd_lim_.data.resize(n_);
+    qd_lim_.data << 1.9104, 1.9104, 1.9453, 2.2689, 2.4435, 3.1416, 3.1416;
+    tau_lim_.data.resize(n_);
+    tau_lim_.data << 176, 176, 110, 110, 110, 40, 40;
     q_est.data.resize(n_);
     qd_est.data.resize(n_);
     q_fix_ = Eigen::VectorXd::Zero(n_,1);
@@ -223,6 +227,21 @@ Eigen::MatrixXd KDLRobot::getJntLimits()
     return jntLim;
 }
 
+Eigen::Matrix<double,7,1> KDLRobot::getJntPosLimits()
+{
+    return q_max_.data;
+}
+
+Eigen::Matrix<double,7,1> KDLRobot::getJntVelLimits()
+{
+    return qd_lim_.data;
+}
+
+Eigen::Matrix<double,7,1> KDLRobot::getJntTauLimits()
+{
+    return tau_lim_.data;
+}
+
 Eigen::MatrixXd KDLRobot::getJsim()
 {
     return jsim_.data;
@@ -335,6 +354,27 @@ void KDLRobot::addEE(const KDL::Frame &_f_F_ee)
 {
     f_F_ee_ = _f_F_ee;
     this->update(toStdVector(this->jntArray_.data), toStdVector(this->jntVel_.data));
+}
+
+void KDLRobot::setJointLimits(const char *_rob_type)
+{
+    std::string rob_type;
+    rob_type = _rob_type;
+    if(rob_type=="lbr7")
+    {
+        q_min_.data << -2.96,-2.09,-2.96,-2.09,-2.96,-2.09,-2.96; //-2*M_PI,-2*M_PI;//
+        q_max_.data <<  2.96,2.09,2.96,2.09,2.96,2.09,2.96; //2*M_PI, 2*M_PI;
+        //qd_lim_.data << 1.9104, 1.9104, 1.9453, 2.2689, 2.4435, 3.1416, 3.1416;
+        qd_lim_.data << 2.75, 2.75, 2.5, 2.2689, 2.4435, 3.1416, 3.1416;
+        tau_lim_.data << 176, 176, 110, 110, 110, 40, 40;
+    }
+    else if(rob_type=="lbr14")
+    {
+        q_min_.data << -2.96,-2.09,-2.96,-2.09,-2.96,-2.09,-2.96; //-2*M_PI,-2*M_PI;//
+        q_max_.data <<  2.96,2.09,2.96,2.09,2.96,2.09,2.96; //2*M_PI, 2*M_PI;
+        qd_lim_.data << 1.92, 1.92, 2.234, 2.234, 3.560, 3.211, 3.211;
+        tau_lim_.data << 176, 176, 100, 100, 100, 38, 38;
+    }
 }
 
 ////////////////////////////////////////////////////////////////////////////////

@@ -304,18 +304,20 @@ void KDLController::OSQP_solverMat_initialization()
     }
     //lb.segment(46,7) << -1.4835-0.6,-1.4835,-1.7453,-1.3090,-2.2689,-2.3562,-2.3562;
     //ub.segment(46,7) << 1.4835+0.6,1.4835,1.7453,1.3090,2.2689,2.3562,2.3562;
-    lb.segment(46,7) << -1.7104, -1.7104, -1.7453, -2.2689, -2.4435, -3.1416, -3.1416;
-    ub.segment(46,7) << 1.7104, 1.7104, 1.7453, 2.2689, 2.4435, 3.1416, 3.1416;
+    //lb.segment(46,7) << -1.7104, -1.7104, -1.7453, -2.2689, -2.4435, -3.1416, -3.1416;
+    //ub.segment(46,7) << 1.7104, 1.7104, 1.7453, 2.2689, 2.4435, 3.1416, 3.1416;
+    lb.segment(46,7) << -1*robot_->getJntVelLimits();
+    ub.segment(46,7) << robot_->getJntVelLimits();
     
     // Joint torque limits
     Eigen::Matrix<double,7,1> tau_lim;
     //tau_lim << 320.0,320.0,176.0,176.0,110.0,40.0,40.0;
-    tau_lim << 176, 176, 110, 110, 110, 40, 40;
-    lb.segment(53,7) = -1*tau_lim;
-    ub.segment(53,7) = tau_lim;
+    //tau_lim << 176, 176, 110, 110, 110, 40, 40;
+    lb.segment(53,7) = -1*robot_->getJntTauLimits();
+    ub.segment(53,7) = robot_->getJntTauLimits();
     
     // Joint pos limits    
-    jpos_u << 2.9706,2.0944,2.9706,2.0944,2.9706,2.0944,3.0543;
+    jpos_u << robot_->getJntPosLimits();
     jpos_l = -1.0*jpos_u;
     //jpos_u(3) = -1.48;
     
@@ -351,11 +353,11 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
                                                  Eigen::Matrix<double, 6,1> &_desObjVel,
                                                  Eigen::Matrix<double, 6,1> &_desObjAcc,                                                 
                                                  double &Kp, double &Kd, double &_dt,
-                                                 Eigen::Matrix<double, 7,1> &_q_ffwd,
-                                                 Eigen::Matrix<double, 7,1> &_qd_ffwd,
+                                                 double &_ort_kp, double &_ort_kd, double &_jnt_damp,
+                                                 double &_elb_kp, double &_elb_kd,
                                                  Eigen::Matrix<double, 7, 6> &_obj_data,
                                                  Eigen::Matrix<double, 16,1> &_lambda,
-                                                 Eigen::Matrix<double, 5,7> &_ffwd_data)
+                                                 bool &_qp_optimize)
 {
     auto start1 = high_resolution_clock::now(); 
     // OSC terms
@@ -419,11 +421,11 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     std::cout<<"twist_err: "<<twist_err.transpose()<<std::endl;
     
     Eigen::Matrix<double, 6,1> acc_req;
-    double ort_kp, ort_kd;
+    /*double ort_kp, ort_kd;
     ort_kp = 600.0;//600.0
-    ort_kd = std::sqrt(ort_kp);
+    ort_kd = std::sqrt(ort_kp);*/
     acc_req.head(3) = _desObjAcc.head(3) + Kp*pose_err.head(3) + Kd*twist_err.head(3);
-    acc_req.tail(3) = _desObjAcc.tail(3) - ort_kp*pose_err.tail(3) + ort_kd*twist_err.tail(3);
+    acc_req.tail(3) = _desObjAcc.tail(3) - _ort_kp*pose_err.tail(3) + _ort_kd*twist_err.tail(3);
     std::cout<<"req_acc: "<<acc_req.transpose()<<std::endl;
     
     // Posture Maintain OSC force
@@ -435,10 +437,10 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     Eigen::Matrix<double,1,1> req_elb_acc, zV, Fposture, zPos;
     zV.setZero();
     zPos << 0.360148;  // elbow position at the beginning of the simulation 
-    double elb_kp, elb_kd;
+    /*double elb_kp, elb_kd;
     elb_kp = 100.0;
-    elb_kd = std::sqrt(elb_kp);
-    req_elb_acc = zV + elb_kp*(zPos - elb_pose.segment(2,1)) + elb_kd*(zV - elb_twist.segment(2,1));
+    elb_kd = std::sqrt(elb_kp);*/
+    req_elb_acc = zV + _elb_kp*(zPos - elb_pose.segment(2,1)) + _elb_kd*(zV - elb_twist.segment(2,1));
     Fposture = A_p_t*req_elb_acc + C_p_t + G_p_t;
 //     std::cout<<"Fpos: "<<Fposture<<std::endl;
 
@@ -484,8 +486,9 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     Eigen::Matrix<double, 7,7> w_red, osc_Ns;
     w_red = Eigen::Matrix<double,7,7>::Identity()*2.5;
     osc_Ns = (Eigen::Matrix<double, 7,7>::Identity() - (s_Jobj.transpose()*(weightedPseudoInverse(robot_->getJsim(), s_Jobj)).transpose()));
-    tau_null = (-35.0*robot_->getJntVelocities()) + (s_Jposture.transpose()*Fposture); //(0.0*w_red*(robot_->getJntValues() - q_rest)) ;
-//     std::cout<<"Posture tau: "<<(s_Jposture.transpose()*Fposture).transpose()<<std::endl;
+    //tau_null = (-35.0*robot_->getJntVelocities()) + (s_Jposture.transpose()*Fposture); //(0.0*w_red*(robot_->getJntValues() - q_rest)) ;
+    tau_null = (_jnt_damp*robot_->getJntVelocities()) + (s_Jposture.transpose()*Fposture); //(0.0*w_red*(robot_->getJntValues() - q_rest)) ;
+    //     std::cout<<"Posture tau: "<<(s_Jposture.transpose()*Fposture).transpose()<<std::endl;
    
    /*auto stop2 = high_resolution_clock::now();        
    auto duration2 = duration_cast<microseconds>(stop2-start2);
@@ -616,6 +619,8 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     std::cout<<"QP update time (OSC): "<<duration3.count()<<" microseconds"<<std::endl;
     
     auto start4 = high_resolution_clock::now();*/ 
+    if(_qp_optimize)
+    {
     // Solver initialization
     OsqpEigen::Solver solver;
     solver.settings()->setVerbosity(false);
@@ -672,38 +677,9 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     _lambda = x_opt.segment(18,16);    
 //     identify_violations(x_optC);
     
-    // Feedforward command (custom compute)
-//     Eigen::Matrix<double,7,1> qdd_ffwd;
-//     Eigen::Matrix<double,6,1> des_pos, des_vel, des_acc;
-//     des_pos = x_eigen.segment(12,6);
-//     des_vel = x_eigen.segment(6,6);
-//     des_acc = x_eigen.segment(0,6);
-//     bool j_pos = false;
-//     robot_->getInvKin_eig(_desObjPos, _desObjVel, acc_req, _q_ffwd, _qd_ffwd, qdd_ffwd, j_pos, _dt);
-//     _ffwd_data.row(0) = _q_ffwd.transpose();
-//     _ffwd_data.row(1) = _qd_ffwd.transpose();
-    
-    
-    // Feedforward command (using kdl)
-    /*std::vector<KDL::Wrench> Fext;
-    Eigen::Matrix<double,6,1> zeroW;
-    zeroW.setZero();
-    for(unsigned int i=0; i<9; i++)
-    {
-        Fext.push_back(toKDLWrench(zeroW));
-    }
-    KDL::JntArray q_ffwd(7);
-    KDL::JntArray qd_ffwd(7);
-    KDL::JntArray tau_cmd(7);
-    tau_cmd.data = osc_tau;
-    double t = 0.0;
-    qdd_ffwd = robot_->getFD(q_ffwd,qd_ffwd,tau_cmd,Fext,t,_dt);
-    _q_ffwd = q_ffwd.data;
-    _qd_ffwd = qd_ffwd.data;
-    _ffwd_data.row(2) = q_ffwd.data;
-    _ffwd_data.row(3) = qd_ffwd.data;
-    _ffwd_data.row(4) = qdd_ffwd;*/
+
     s_F = solver.getSolution().segment(12,6);
+    }
     std::cout<<"s_F (before filt): "<<s_F.transpose()<<std::endl;
     filter_sF(s_F);
     if((mCount == 51)&&(filter_ready))
