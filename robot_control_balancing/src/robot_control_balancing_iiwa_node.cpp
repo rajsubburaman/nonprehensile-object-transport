@@ -22,12 +22,12 @@
 
 #include <robot_control_balancing_mod.h>
 
-#define USE_OSC_CTRL 0
-#define USE_OSC_QP 0
-#define USE_ID_CTRL 1
+#define USE_OSC_CTRL 1
+#define USE_OSC_QP 1
+#define USE_ID_CTRL 0
 #define DEBUG 0
 #define SAVE_DATA 0
-#define ADAPTIVE_TILT 0
+#define ADAPTIVE_TILT 1
 #define ROB_TYPE "lbr7"
 
 
@@ -76,7 +76,6 @@ int main(int argc, char **argv)
     VectorXd obj_iniPose, obj_iniTwist;
     obj_iniPose = VectorXd::Zero(6);
     obj_iniPose << 0.544977, -0.312994, 0.498106+tray_offset, 0.0, 0.0, 0.0;
-    //obj_iniPose << 0.544977, -0.312994, 0.518106+tray_offset, 0.0, 0.0, 0.0;
     obj_iniTwist = VectorXd::Zero(6);
     
     if(robotCtrlBalMod->set_ObjState("transp_obj",obj_iniPose,obj_iniTwist))
@@ -211,14 +210,10 @@ int main(int argc, char **argv)
                 }
                 else
                 {
-                    /*double hold_kp = 60;
-                    double hold_kd = 1.5*sqrt(hold_kp);*/
                     robotCtrlBalMod->jointPD_Tau(hold_kp, hold_kd);
                 }
                 
                 #if USE_ID_CTRL
-                /*double Kp = 60.0;
-                double Kd = sqrt(Kp)*1.5;*/
                 std::cout<<"Using classical inverse dynamics control !!!"<<std::endl;
                 // Cartesian space inverse dynamics control
                 if(t==0)
@@ -232,12 +227,9 @@ int main(int argc, char **argv)
                     robotCtrlBalMod->pub_Tau("track");
                 else
                     robotCtrlBalMod->pub_Tau("hold");
-//                 robotCtrlBalMod->pub_ffwd_cmd();
-                //if(robotCtrlBalMod->obj_state_available)
-                //{
+                
                 robotCtrlBalMod->pub_obj_state();
-                   //robotCtrlBalMod->obj_state_available = false;
-                //}
+                  
             }
             else
             {

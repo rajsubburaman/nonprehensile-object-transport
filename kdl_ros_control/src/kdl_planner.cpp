@@ -500,10 +500,7 @@ void QuatQuinticPlan::compute_w_derivatives(Vector4d& _q, Vector4d& _qd, Vector4
     Vector4d q_inv, qd_q_inv;
     q_inv = quat_inv(_q);
     qd_q_inv = quat_multiply(_qd, q_inv);
-    //     std::cout<<"qd: "<<_qd.transpose()<<std::endl;
-    //     std::cout<<"qdd: "<<_qdd.transpose()<<std::endl;
-    //     std::cout<<"q_inv: "<<q_inv.transpose()<<std::endl;
-    //     std::cout<<"qd_q_inv: "<<qd_q_inv.transpose()<<std::endl;
+    
     Vector4d temp;
     temp.setZero();
     temp = 2*qd_q_inv;
@@ -737,10 +734,7 @@ void ArcQuinticPlan::compute_w_arc_deriv(Vector4d& _q, Vector4d& _qd, Vector4d& 
     Vector4d q_inv, qd_q_inv;
     q_inv = quat_inv(_q);
     qd_q_inv = quat_multiply(_qd, q_inv);
-    //     std::cout<<"qd: "<<_qd.transpose()<<std::endl;
-    //     std::cout<<"qdd: "<<_qdd.transpose()<<std::endl;
-    //     std::cout<<"q_inv: "<<q_inv.transpose()<<std::endl;
-    //     std::cout<<"qd_q_inv: "<<qd_q_inv.transpose()<<std::endl;
+   
     Vector4d temp;
     temp.setZero();
     temp = 2*qd_q_inv;
@@ -818,19 +812,17 @@ void ArcQuinticPlan::quintic_arc_traj_est(double& _dt)
     }
     std::cout<<"ini pos: "<<pos_est_mat.row(0)<<std::endl;
     std::cout<<"end pos: "<<pos_est_mat.row(n_data-1)<<std::endl;
-    /*std::cout<<"pos mat: "<<std::endl;
-    std::cout<<pos_est_mat<<std::endl;*/
+    
     for(unsigned int ii=0; ii<n_traj; ii++)
     {
         unsigned int I_ind, E_ind;
         I_ind = t_vec_arc[ii]/_dt;
         E_ind = t_vec_arc[ii+1]/_dt;
-        //temp_mat = Eigen::MatrixXd::Zero(E_ind-I_ind,3);
+        
         temp_mat.resize(E_ind-I_ind,3);
         temp_mat.setZero();
         temp_mat = acc_est_mat.block(I_ind,0,E_ind-I_ind,3);
-        //std::cout<<"temp_mat: "<<ii<<std::endl;
-        //std::cout<<temp_mat<<std::endl;
+        
         for(unsigned int kk=0; kk<3; kk++)
         {
             if((pos_est_mat(E_ind,kk) - pos_est_mat(I_ind,kk)) >= 0)

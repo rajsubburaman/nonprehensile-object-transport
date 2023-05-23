@@ -6,7 +6,7 @@
 #include "kdl_object.h"
 #include "utils.h"
 #include "dataFilter.h"
-#include "casadi/casadi.hpp"
+//#include "casadi/casadi.hpp"
 #include <OsqpEigen/OsqpEigen.h>
 
 typedef Eigen::Triplet<double> T;

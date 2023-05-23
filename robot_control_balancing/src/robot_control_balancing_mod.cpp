@@ -33,10 +33,6 @@ robot_control_balancing_mod::robot_control_balancing_mod()
     QP_Optimize = true;
     ROB_MODEL = "lbr7";
     
-    //senData_filt = dataFilter();
-//     testCasadi();
-//     test_quat_quintic_planner();
-//     test_osqp_solver();
 }
 
 robot_control_balancing_mod::~robot_control_balancing_mod()
@@ -113,10 +109,7 @@ void robot_control_balancing_mod::init_Pubs()
         
     
     obj_state_pub = n.advertise<robot_control_balancing::ObjState>("/cuboid/obj_state", 1);
-    if(ROB_MODEL=="lbr14")
-        ffwd_cmd_pub = n.advertise<custom_msg::FfwdCmd>("/lbr_iiwa/feedfwd_cmd",1);
-    else
-        ffwd_cmd_pub = n.advertise<custom_msg::FfwdCmd>("/lbr_iiwa7/feedfwd_cmd",1);
+    
 }
 
 void robot_control_balancing_mod::init_Srvs()
@@ -276,7 +269,7 @@ bool robot_control_balancing_mod::TrajCmd_Srv(robot_control_balancing::TrajCmd::
     return true;
 }
 
-void robot_control_balancing_mod::testCasadi()
+/*void robot_control_balancing_mod::testCasadi()
 {
     auto x=SX::sym("x");
     auto y=SX::sym("y");
@@ -300,7 +293,7 @@ void robot_control_balancing_mod::testCasadi()
     SX v4 = SX::zeros(4,1);
     v4(0) = 1; v4(1) = 2; v4(2) = 3; v4(3) = 4;  
     std::cout<<mtimes(SX::eye(4), v4)<<std::endl;
-}
+}*/
 
 void robot_control_balancing_mod::test_quat_quintic_planner()
 {
@@ -368,10 +361,7 @@ void robot_control_balancing_mod::test_osqp_solver()
     tripletList.push_back(T(1,0,1.0));
     tripletList.push_back(T(1,1,2.0));
     H_s.setFromTriplets(tripletList.begin(),tripletList.end());
-    /*H_s.insert(0,0) = 4;
-    H_s.insert(0,1) = 1;
-    H_s.insert(1,0) = 1;
-    H_s.insert(1,1) = 2;*/
+
 
     Eigen::SparseMatrix<double> A_s(3,2);
     A_s.insert(0,0) = 1;
@@ -646,58 +636,6 @@ void robot_control_balancing_mod::set_TargetPos(Vector3d &_rel_tgt_pos)
     end_block("set_TargetPos");
 }
 
-/*void robot_control_balancing_mod::plan_trajectory(double &_traj_duration,double & _acc_duration, double &_t)
-{
-    start_block("plan_trajectory");
-    traj_plan = KDLPlanner(_traj_duration, _acc_duration, obj_initial_pos, obj_target_pos);
-    p = traj_plan.compute_trajectory(_t);
-    traj_plan_ready = true;
-    end_block("plan_trajectory");
-}*/
-
-/*void robot_control_balancing_mod::get_desPose_dt(double &_traj_duration, double &_acc_duration, double &_t, double &_init_time_slot)
-{
-    start_block("get_desPose_dt");
-    std::cout<<"t :"<<_t<<std::endl;
-    des_pose = KDL::Frame::Identity();
-    des_cart_vel = KDL::Twist::Zero(); des_cart_acc = KDL::Twist::Zero();
-    if (_t < _init_time_slot) // wait a second
-    {
-       p = traj_plan.compute_trajectory(0.0);
-    }
-    else if(_t >= _init_time_slot && _t <= _traj_duration + _init_time_slot)
-    {
-        std::cout<<"generates trajectory"<<std::endl;
-       p = traj_plan.compute_trajectory(_t-_init_time_slot);
-       des_cart_vel = KDL::Twist(KDL::Vector(p.vel[0], p.vel[1], p.vel[2]),KDL::Vector::Zero());
-       des_cart_acc = KDL::Twist(KDL::Vector(p.acc[0], p.acc[1], p.acc[2]),KDL::Vector::Zero());
-    }
-    else if((_t >_traj_duration) && (_t<2*_traj_duration))
-    {
-       ROS_INFO_STREAM_ONCE("trajectory terminated");
-       //traj_plan_ready = false;
-       //ROB_MOVE = false;
-    }
-    else if(_t > 2*_traj_duration && s_linVel_norm<0.002 && s_angVel_norm<0.002)
-    {
-      std::cout<<"stops robot motion !!!"<<std::endl;
-     traj_plan_ready = false;
-     ROB_MOVE = false;
-    }
-
-    des_pose.p = KDL::Vector(p.pos[0],p.pos[1],p.pos[2]);
-    
-    std::cout<<"des pos: "<<p.pos.transpose()<<std::endl;
-    std::cout<<"des vel: "<<p.vel.transpose()<<std::endl;
-    std::cout<<"des acc: "<<p.acc.transpose()<<std::endl;
-    
-    // Store the joint position for pd_tau computation
-    for (unsigned int j=0; j<jnt_pos.size(); j++)
-    {
-        q_final[j] = jnt_pos[j];
-    }
-    end_block("get_desPose_dt");
-}*/
 
 void robot_control_balancing_mod::plan_quintic_traj(double &_traj_duration, bool &_tilt_enable)
 {
@@ -1000,9 +938,7 @@ void robot_control_balancing_mod::interp_quintic_ort_traj(double &_t, double &_d
     ort_quintic_traj.quat_plan_interp(t_k, t_k_p1, quat_count, qbar_k_p1, w_k_p1, wd_k_p1, "fixed");
     eul_k_p1 = quat_to_euler(qbar_k_p1);
     quat_count = quat_count + 1;
-//     std::cout<<"t_k: "<<t_k<<std::endl;
-//     std::cout<<"q_k: "<< qbar_k_p1.transpose()<<std::endl;
-//     std::cout<<"eul_ang: "<<eul_k_p1.transpose()<<std::endl;
+
 }
 
 void robot_control_balancing_mod::interp_quintic_arc_traj(double& _t, double& _dt)
@@ -1126,16 +1062,6 @@ void robot_control_balancing_mod::pub_Tau(const char *ctrl_mode)
      //std::cout<<"published tau: "<<tau.transpose()<<std::endl;
 }
 
-void robot_control_balancing_mod::pub_ffwd_cmd()
-{
-    for(unsigned int j=0; j<7; j++)
-    {
-        ffwd_cmd_msg.ffwd_tau[j] = tau(j);
-        ffwd_cmd_msg.ffwd_q[j] = q_ffwd(j);
-        ffwd_cmd_msg.ffwd_qd[j] = qd_ffwd(j);
-    }
-    ffwd_cmd_pub.publish(ffwd_cmd_msg);
-}
 
 void robot_control_balancing_mod::get_obj_data(Eigen::Matrix<double, 7, 6> &_obj_data, Eigen::Matrix<double, 16, 1> &_lambda, Eigen::Matrix<double, 5,7> &_ffwd_data)
 {
@@ -1209,8 +1135,6 @@ void robot_control_balancing_mod::pub_obj_state()
         obj_state_msg.obj_slip = (obj_pos_est-obj_pos_act).norm();
         obj_state_available = false;
     }
-    //std::cout<<"obj pos: "<< obj_pos.transpose()<<std::endl;
-    //std::cout<<"obj ort: "<< r<<", "<<p<<", "<<y<<std::endl;
     
     for(unsigned int j=0; j<3; j++)
     {

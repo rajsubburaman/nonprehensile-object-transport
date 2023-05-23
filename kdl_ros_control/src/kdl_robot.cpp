@@ -201,7 +201,6 @@ void KDLRobot::updateJnts(std::vector<double> _jnt_pos, std::vector<double> _jnt
 {
     for (unsigned int i = 0; i < n_; i++)
     {
-        //std::cout << _jnt_pos[i] << std::endl;
         jntArray_(i) = _jnt_pos[i];
         jntVel_(i) = _jnt_vel[i];
     }
@@ -364,7 +363,7 @@ void KDLRobot::setJointLimits(const char *_rob_type)
     {
         q_min_.data << -2.96,-2.09,-2.96,-2.09,-2.96,-2.09,-2.96; //-2*M_PI,-2*M_PI;//
         q_max_.data <<  2.96,2.09,2.96,2.09,2.96,2.09,2.96; //2*M_PI, 2*M_PI;
-        //qd_lim_.data << 1.9104, 1.9104, 1.9453, 2.2689, 2.4435, 3.1416, 3.1416;
+        
         qd_lim_.data << 2.75, 2.75, 2.5, 2.2689, 2.4435, 3.1416, 3.1416;
         tau_lim_.data << 176, 176, 110, 110, 110, 40, 40;
     }
@@ -514,10 +513,8 @@ void KDLRobot::getInvKin(KDL::Frame &_desObjPos,
     else
         _q_des = q_fix_ + _dt*(Eigen::Matrix<double,7,7>::Identity())*_qd_des; 
     q_fix_ = _q_des;
-    //     q_in.data = _q_des;
-    //     int r = ikPosSol_->CartToJnt(q_in,_desObjPos,q_out);
+   
     std::cout<<"_q_des: "<<_q_des.transpose()<<std::endl;
-    //     std::cout<<"q_out: "<<q_out.data.transpose()<<std::endl;
     std::cout<<"_qd_des: "<<_qd_des.transpose()<<std::endl;
     std::cout<<"_qdd_des: "<<_qdd_des.transpose()<<std::endl;
 }

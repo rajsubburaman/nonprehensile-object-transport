@@ -1,6 +1,6 @@
 #include "kdl_ros_control/kdl_control.h"
 
-using namespace casadi;
+//using namespace casadi;
 KDLController::KDLController()
 {
     
@@ -40,13 +40,11 @@ Eigen::VectorXd KDLController::sharedCntr(KDL::Frame &_desObjPos,
     // compute errors in inertial frame
     Eigen::Matrix<double, 6, 1> e, edot;
     computeErrors(_desObjPos, obj_->getFrame(), _desObjVel, obj_->getSpatialVelocity(), e, edot); // make KDL control method
-    // std::cout << "e: " << e.transpose() << std::endl << "edot: " << edot.transpose() << std::endl;
     
     // compute object wrench in body frame
     KDL::Wrench F_b = obj_->computeID();
     
     double cost = 1.0;
-    //e.block(3,0,3,1) = tiltingTorque(cost, 2, 1e-2);
     std::cout<<"e: "<<e.transpose()<<std::endl;
     std::cout<<"edot: "<<edot.transpose()<<std::endl;
     std::cout << "F_b ID: " << toEigen(F_b).transpose() << std::endl;
@@ -57,8 +55,8 @@ Eigen::VectorXd KDLController::sharedCntr(KDL::Frame &_desObjPos,
     F_b = F_b + toKDLWrench(y);
     std::cout << "F_b ID + y: " << toEigen(F_b).transpose() << std::endl;
     _obj_data.row(0) = toEigen(F_b).transpose();
-//     obj_->computeContactForces(F_b);
-    obj_->computeContactForces_casadi(F_b);
+     obj_->computeContactForces(F_b);
+    //obj_->computeContactForces_casadi(F_b);
     KDL::Twist Vbdot = obj_->computeFD(F_b);
     std::cout << "Vbdot: " << toEigen(Vbdot).transpose() << std::endl;
     _obj_data.row(3) = toEigen(Vbdot).transpose();
@@ -79,17 +77,14 @@ Eigen::VectorXd KDLController::sharedCntr(KDL::Frame &_desObjPos,
     //        + Kd*spatialRotation(obj_->getFrame().M.Inverse())*edot
     - Jbdot.data*robot_->getJntVelocities())
     - (Eigen::Matrix<double,7,7>::Identity() - weightedPseudoInverse(robot_->getJsim(), Jb.data)*Jb.data)*robot_->getJntVelocities();
-    // std::cout << "Jb.data: " << Jb.data << std::endl;
-    //std::cout << "u: " << u.transpose() << std::endl;
-    //std::cout << "getJntVelocities: " << robot_->getJntVelocities().transpose() << std::endl;
+    
     // compute tau
     std::vector<Eigen::Matrix<double,3,7>> Jci = robot_->getContactsBodyJac();
     Eigen::Matrix<double,12,7> Jc = toEigen(Jci);
     Eigen::Matrix<double,12,1> Fc;
     for (unsigned int i = 0; i < robot_->getContacts().size(); i++)
         Fc.block(i*3,0,3,1) = toEigen(robot_->getContacts().at(i).getWrench().force);
-    //std::cout<<"Jsim: "<<robot_->getJsim().row(0)<<std::endl;
-    //std::cout<<"Nonlinear forces: "<< (robot_->getCoriolis() + robot_->getGravity()).transpose()<<std::endl;
+    
     std::cout<<"Jb*F_b"<<toEigen(F_b).transpose()<<std::endl;
     std::cout<<"Js*F_b"<<toEigen(adjoint_force(obj_->getFrame(),F_b)).transpose()<<std::endl;
     _obj_data.row(1) = toEigen(adjoint_force(obj_->getFrame(),F_b)).transpose();
@@ -260,13 +255,11 @@ void KDLController::OSQP_solverMat_initialization()
     }
     
     // Lambda constraint
-    // unsigned int sR, sC;
     sR = 18; sC = 18;
     for(unsigned int i=0; i<16; i++)
     {
         A_s.insert(sR,sC) = 1.0;
         A_s.insert(sR,sC+16) = 1.0;
-//         A_s.insert(i+60,i+34) = 1.0;
         sR = sR + 1;
         sC = sC + 1;
     }
@@ -289,8 +282,7 @@ void KDLController::OSQP_solverMat_initialization()
     }
     
     // Joint velocity limits
-//     lb.segment(46,7) = -5.0*Eigen::Matrix<double,7,1>::Ones();
-//     ub.segment(46,7) = 5.0*Eigen::Matrix<double,7,1>::Ones();
+
     sR = 46; sC = 50;
     for(unsigned int j=0; j<7; j++)
     {
@@ -302,24 +294,19 @@ void KDLController::OSQP_solverMat_initialization()
         sC = sC + 1;
        
     }
-    //lb.segment(46,7) << -1.4835-0.6,-1.4835,-1.7453,-1.3090,-2.2689,-2.3562,-2.3562;
-    //ub.segment(46,7) << 1.4835+0.6,1.4835,1.7453,1.3090,2.2689,2.3562,2.3562;
-    //lb.segment(46,7) << -1.7104, -1.7104, -1.7453, -2.2689, -2.4435, -3.1416, -3.1416;
-    //ub.segment(46,7) << 1.7104, 1.7104, 1.7453, 2.2689, 2.4435, 3.1416, 3.1416;
+    
     lb.segment(46,7) << -1*robot_->getJntVelLimits();
     ub.segment(46,7) << robot_->getJntVelLimits();
     
     // Joint torque limits
     Eigen::Matrix<double,7,1> tau_lim;
-    //tau_lim << 320.0,320.0,176.0,176.0,110.0,40.0,40.0;
-    //tau_lim << 176, 176, 110, 110, 110, 40, 40;
+    
     lb.segment(53,7) = -1*robot_->getJntTauLimits();
     ub.segment(53,7) = robot_->getJntTauLimits();
     
     // Joint pos limits    
     jpos_u << robot_->getJntPosLimits();
     jpos_l = -1.0*jpos_u;
-    //jpos_u(3) = -1.48;
     
     std::cout<<"solver mat initialization ok !!!"<<std::endl;
 }
@@ -421,9 +408,7 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     std::cout<<"twist_err: "<<twist_err.transpose()<<std::endl;
     
     Eigen::Matrix<double, 6,1> acc_req;
-    /*double ort_kp, ort_kd;
-    ort_kp = 600.0;//600.0
-    ort_kd = std::sqrt(ort_kp);*/
+    
     acc_req.head(3) = _desObjAcc.head(3) + Kp*pose_err.head(3) + Kd*twist_err.head(3);
     acc_req.tail(3) = _desObjAcc.tail(3) - _ort_kp*pose_err.tail(3) + _ort_kd*twist_err.tail(3);
     std::cout<<"req_acc: "<<acc_req.transpose()<<std::endl;
@@ -432,17 +417,14 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     Eigen::Matrix<double,6,1> elb_pose, elb_twist;
     elb_pose << toEigen(robot_->getElbowFrame().p), rotMtoEigen(robot_->getElbowFrame().M);
     elb_twist << toEigen(robot_->getElbowVelocity());
-//     std::cout<<"elb pose: "<<elb_pose.transpose()<<std::endl;
-//     std::cout<<"elb twist: "<<elb_twist.transpose()<<std::endl;
+
     Eigen::Matrix<double,1,1> req_elb_acc, zV, Fposture, zPos;
     zV.setZero();
     zPos << 0.360148;  // elbow position at the beginning of the simulation 
-    /*double elb_kp, elb_kd;
-    elb_kp = 100.0;
-    elb_kd = std::sqrt(elb_kp);*/
+    
     req_elb_acc = zV + _elb_kp*(zPos - elb_pose.segment(2,1)) + _elb_kd*(zV - elb_twist.segment(2,1));
     Fposture = A_p_t*req_elb_acc + C_p_t + G_p_t;
-//     std::cout<<"Fpos: "<<Fposture<<std::endl;
+
 
     // Object transportation OSC force
     _obj_data.row(3) = acc_req.transpose();
@@ -461,7 +443,7 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     bF_obj = adjMat_inv*sF_obj;
     _obj_data.row(0) = bF_obj.transpose();
     _obj_data.row(1) = sF_obj.transpose();
-//     std::cout<<"s_F(total): "<<s_F.transpose()<<std::endl;
+
     
     // Contact friction forces
     Eigen::Matrix<double,12,6> Gr_inv;
@@ -486,9 +468,9 @@ Eigen::Matrix<double,7,1> KDLController::oscCtrl(Eigen::Matrix<double, 6,1> &_de
     Eigen::Matrix<double, 7,7> w_red, osc_Ns;
     w_red = Eigen::Matrix<double,7,7>::Identity()*2.5;
     osc_Ns = (Eigen::Matrix<double, 7,7>::Identity() - (s_Jobj.transpose()*(weightedPseudoInverse(robot_->getJsim(), s_Jobj)).transpose()));
-    //tau_null = (-35.0*robot_->getJntVelocities()) + (s_Jposture.transpose()*Fposture); //(0.0*w_red*(robot_->getJntValues() - q_rest)) ;
+    
     tau_null = (_jnt_damp*robot_->getJntVelocities()) + (s_Jposture.transpose()*Fposture); //(0.0*w_red*(robot_->getJntValues() - q_rest)) ;
-    //     std::cout<<"Posture tau: "<<(s_Jposture.transpose()*Fposture).transpose()<<std::endl;
+   
    
    /*auto stop2 = high_resolution_clock::now();        
    auto duration2 = duration_cast<microseconds>(stop2-start2);

@@ -6,10 +6,7 @@
 2. Eigen3 library
 
 ### Install dependencies
-1. Install 'CasADi' from the source by following the instructions given at the following link
-`https://github.com/casadi/casadi/wiki/InstallationLinux`
-
-2. Install the OSQP solver with eigen interface, 'osqp-eigen' using the instructions given at the following link `https://github.com/robotology/osqp-eigen` 
+1. Install the OSQP solver with eigen interface, 'osqp-eigen' using the instructions given at the following link `https://github.com/robotology/osqp-eigen` 
 
 ### Compile
 `catkin_make --only-pkg-with-deps kdl_ros_control`
@@ -39,19 +36,25 @@ move_cmd: 'true' sets the robot in motion to track the desired trajectory
 2. Multiple Trajectories
 	rosservice call /TrajCmd_Server "cmd_type: 'rel' 
 	n_traj: 2
-	x_knots: [0,-0.1,0] 
+	x_knots: [0,0.1,0] 
 	y_knots: [0,0.4,0] 
-	z_knots: [0,0,0.1] 
-	t_knots: [0,1,2] 
+	z_knots: [0,0,-0.1] 
+	arcX_knots: [0]
+	arcY_knots: [0]
+	arcZ_knots: [0]
+	t_knots: [0,1,2]	
 	move_cmd: true"
 cmd_type - only relative 'rel' motion commands are supported
 n_traj - number of trajectories
 x_knots - vector of x values representing via points or knots
 y_knots - vector of y values representing via points or knots
 z_knots - vector of z values representing via points or knots
+arcX_knots - vector of x values representing via points or knots for arc motion
+arcY_knots - vector of y values representing via points or knots for arc motion
+arcZ_knots - vector of z values representing via points or knots for arc motion
 t_knots - vector of time values representing the time taken for each trajectory.
 
 For example, the above multiple trajectory results in the following robot motion:
-1. Move along -X and +Y direction for 0.1m and 0.4m respectively in 1sec.
-2. Move along +Z direction for 0.1m in 1 sec.
+1. Move along +X and +Y direction for 0.1m and 0.4m respectively in 1sec.
+2. Move along -Z direction for 0.1m in 1 sec.
 

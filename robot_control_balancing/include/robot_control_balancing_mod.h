@@ -8,7 +8,7 @@
 #include <Eigen/Dense>
 #include <Eigen/Core>
 #include <Eigen/src/Core/DenseBase.h>
-#include <casadi/casadi.hpp>
+//#include <casadi/casadi.hpp>
 #include "ros/ros.h"
 #include <sstream>
 #include <iostream>
@@ -36,13 +36,12 @@
 #include <robot_control_balancing/PosCmd.h>
 #include <robot_control_balancing/TrajCmd.h>
 #include <robot_control_balancing/ObjState.h>
-#include <custom_msg/FfwdCmd.h>
 
 typedef Eigen::Matrix<double,4,1> Vector4d;
 typedef Eigen::Triplet<double> T;
 
 using namespace Eigen;
-using namespace casadi;
+//using namespace casadi;
 using namespace std::chrono;
 
 class robot_control_balancing_mod
@@ -112,7 +111,6 @@ private:
     gazebo_msgs::SetModelConfiguration robot_init_config;
     gazebo_msgs::GetLinkProperties obj_dyn_prop;
     
-    custom_msg::FfwdCmd ffwd_cmd_msg;
     Eigen::Matrix<double,7,1> q_ffwd, qd_ffwd;
     Eigen::Matrix<double,7,1> jnt_tau;
     std::vector<Eigen::Vector3d> pos_knots;
@@ -156,7 +154,7 @@ public:
     bool TrajCmd_Srv(robot_control_balancing::TrajCmd::Request &_req,
                      robot_control_balancing::TrajCmd::Response &_resp);
     
-    void testCasadi();
+    //void testCasadi();
     
     void test_quat_quintic_planner();
     
@@ -184,10 +182,6 @@ public:
     
     void set_TargetPos(Vector3d &_rel_tgt_pos);
     
-    //void plan_trajectory(double &_traj_duration,double & _acc_duration, double &_t);
-    
-    //void get_desPose_dt(double &_traj_duration, double &_acc_duration, 
-    //                    double &_t, double &_init_time_slot);
     
     void plan_quintic_traj(double &_traj_duration, bool &_tilt_enable);
     
@@ -207,8 +201,6 @@ public:
     void jointPD_Tau(double &_Kp, double &_Kd);
     
     void pub_Tau(const char *ctrl_mode);
-    
-    void pub_ffwd_cmd();
     
     void get_obj_data(Eigen::Matrix<double, 7, 6> &_obj_data,Eigen::Matrix<double, 16, 1> &_lambda,Eigen::Matrix<double, 5,7> &_ffwd_data);
     

@@ -3,7 +3,7 @@
 #include "kdl_ros_control/utils.h"
 
 using namespace alglib;
-using namespace casadi;
+//using namespace casadi;
 
 Contact::Contact()
 {
@@ -387,7 +387,7 @@ void KDLObject::computeContactForces(KDL::Wrench &F_b)
 //    printf("%d\n", int(rep.terminationtype)); // EXPECTED: -4
 }
 
-void KDLObject::computeContactForces_casadi(KDL::Wrench &_F_b)
+/*void KDLObject::computeContactForces_casadi(KDL::Wrench &_F_b)
 {
     int N = 34;
     SX cost_func = 0;
@@ -428,28 +428,21 @@ void KDLObject::computeContactForces_casadi(KDL::Wrench &_F_b)
     
     // Function
     auto w_mat = SX::eye(6);
-    //auto fc_w_mat = SX::eye(4);
     
     Eigen::VectorXd weightV;
     weightV.setZero(6);
     weightV << 2000.0, 2000.0, 2000.0, 2000.0, 2000.0, 2000.0;
     
     w_mat = w_mat * eigen_to_sx(weightV);
-    //fc_w_mat = fc_w_mat*200;
-    //SX Fang_mat = get_friction_angle_mat(x(Slice(6,18)));
+   
     SX Fb_tilda = Fb_star - x(Slice(0,6));
     cost_func = mtimes(mtimes(Fb_tilda.T(),w_mat),Fb_tilda) + 
                 mtimes(x(Slice(6,18)).T(),x(Slice(6,18)));  
-                //mtimes(mtimes(Fang_mat.T(),fc_w_mat),Fang_mat);// + 
-                //mtimes(x(Slice(18,34)).T(),x(Slice(18,34)));
     
     // Constraints            
     g.push_back(mtimes(G, x(Slice(6,18))) - x(Slice(0,6)));
     g.push_back(x(Slice(6,18)) - mtimes(C, x(Slice(18,34))));
-    //g.push_back(get_friction_angle_mat(x(Slice(6,18))));
     g.push_back(Fb_star - x(Slice(0,6)));
-    //SX unitV = SX::ones(1,4);
-    //g.push_back(mtimes(unitV,x(Slice(8,18,3))) - 0.98);
 
     for(unsigned int k=0; k<N; k++)
     {
@@ -490,7 +483,7 @@ void KDLObject::computeContactForces_casadi(KDL::Wrench &_F_b)
             ubg.push_back(0);
         }
     }
-    //lbg.push_back(0); ubg.push_back(inf);
+    
     // Formulate QP
     SXDict qp = {{"x", x}, {"f", cost_func}, {"g", vertcat(g)}};
     
@@ -518,7 +511,6 @@ void KDLObject::computeContactForces_casadi(KDL::Wrench &_F_b)
     std::cout << "x_opt: " << x_opt << std::endl;
     //auto Xsize = x_opt.size();
     //std::cout<<"size of x_opt: "<< Xsize.first<<std::endl;
-    //unsigned int nE = Xsize.first;
     Eigen::Matrix<double, 34, 1>x_eigen;
     for(int k=0; k<34; k++)
     {
@@ -536,7 +528,7 @@ void KDLObject::computeContactForces_casadi(KDL::Wrench &_F_b)
     std::cout << "Fc (G_inv_Fb): "<<std::endl;
     std::cout << (pseudoinverse(G_)*F_temp).transpose() << std::endl;
     
-    //std::cout << "Fb: " << G_*Fc << std::endl;
+
     Eigen::Matrix<double,16,1> lambda = x_eigen.block(18,0,16,1);
     std::cout << "lambda:" << std::endl;
     std::cout << lambda.transpose() << std::endl;
@@ -551,9 +543,9 @@ void KDLObject::computeContactForces_casadi(KDL::Wrench &_F_b)
     }
     this->setContactWrenches(c_w);    
     
-}
+}*/
 
-casadi::SX KDLObject::get_friction_angle_mat(casadi::SX _fc)
+/*casadi::SX KDLObject::get_friction_angle_mat(casadi::SX _fc)
 {
     auto Fang_mat = SX::zeros(4,1);
     auto z_hat = SX::zeros(3,1);
@@ -566,7 +558,7 @@ casadi::SX KDLObject::get_friction_angle_mat(casadi::SX _fc)
         Fang_mat(k) = acos(SX::dot(z_hat,norm_fc));
         
         double angle = double(Fang_mat(k));
-        //std::cout<<"_fc: "<<k<<" "<<_fc(Slice(sI,eI))<<std::endl;
+        
         if(isnan(angle))
         {
             std::cout<<"Value is nan"<<std::endl;
@@ -576,7 +568,7 @@ casadi::SX KDLObject::get_friction_angle_mat(casadi::SX _fc)
         
     }
     return Fang_mat;
-}
+}*/
 
 Eigen::Matrix<double,4,1> KDLObject::get_friction_angle_matE(Eigen::Matrix<double,12,1> &_fc)
 {
@@ -623,8 +615,6 @@ void KDLObject::computeC()
     KDL::Twist t = getBodyVelocity();
     Eigen::Vector3d v = toEigen((t.vel));
     Eigen::Vector3d omega = toEigen((t.rot));
-//     std::cout<<"b_V_obj: "<< v.transpose()<<std::endl;
-//     std::cout<<"b_omega_obj: "<< omega.transpose()<<std::endl;
     C_ << omega.cross(mass_*v), omega.cross(I_*omega);
 }
 
@@ -642,8 +632,6 @@ KDL::Wrench KDLObject::computeID_spatial()
     KDL::Twist t = getSpatialVelocity();
     Eigen::Vector3d v = toEigen((t.vel));
     Eigen::Vector3d omega = toEigen((t.rot));
-//     std::cout<<"b_V_obj: "<< v.transpose()<<std::endl;
-//     std::cout<<"b_omega_obj: "<< omega.transpose()<<std::endl;
     Coriolis << omega.cross(mass_*v), omega.cross(I_*omega);
     
     KDL::Rotation R = getFrame().M;
@@ -666,7 +654,7 @@ KDL::Wrench KDLObject::computeN_spatial()
     return sN;
 }
 
-casadi::SX KDLObject::compute_coriolis_SX(casadi::SX &_sV)
+/*casadi::SX KDLObject::compute_coriolis_SX(casadi::SX &_sV)
 {
     SX C = SX::zeros(6,1);
     SX I = SX::zeros(3,3);
@@ -684,7 +672,7 @@ casadi::SX KDLObject::compute_gravity_SX(casadi::SX &_rotM)
     N(Slice(0,3)) = mass_*mtimes(_rotM,g);
     N(Slice(3,6)) = SX::zeros(3,1);
     return N;
-}
+}*/
 
 KDL::Twist KDLObject::computeFD(const KDL::Wrench &Fb) const
 {

@@ -5,11 +5,11 @@
 #include "kdl/jacobian.hpp"
 #include "kdl_ros_control/alglib/ap.h"
 #include "Eigen/Dense"
-#include "casadi/casadi.hpp"
+//#include "casadi/casadi.hpp"
 #include <iostream>
 #include <cmath>
 
-using namespace casadi;
+//using namespace casadi;
 typedef Eigen::Matrix<double, 4, 1> Vector4d;
 
 class momentumEstimator
@@ -434,7 +434,7 @@ inline std::vector<unsigned int> extract_indices(const Eigen::Matrix<double,16,1
     return(indices);
 }
 
-inline casadi::SX eigen_to_sx(Eigen::MatrixXd &_mat)
+/*inline casadi::SX eigen_to_sx(Eigen::MatrixXd &_mat)
 {
     casadi::SX sx_mat = casadi::SX::zeros(_mat.rows(), _mat.cols());
     for(unsigned int i=0; i<_mat.rows(); i++)
@@ -585,7 +585,7 @@ inline casadi::SX compute_ort_error_sx(SX &_eul_opt, SX &_eul_i)
                    SX::cross(R_i(Slice(0,3), Slice(2,3)),(R_opt(Slice(0,3),Slice(2,3))))); 
     
     return ort_err;    
-}
+}*/
 
 // Quaternion alegbra related functions
 

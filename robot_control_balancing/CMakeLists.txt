@@ -11,7 +11,7 @@ add_compile_options(-std=c++11)
 find_package(catkin REQUIRED COMPONENTS roscpp rospy std_msgs genmsg message_generation
 custom_msg eigen_conversions kdl_ros_control kdl_parser)
 find_package(Eigen3 REQUIRED)
-find_package(CASADI REQUIRED)
+#find_package(CASADI REQUIRED)
 find_package(OsqpEigen REQUIRED)
 
 ## System dependencies are found with CMake's conventions
@@ -120,7 +120,7 @@ catkin_package(
 include_directories(
  include
  ${EIGEN3_INCLUDE_DIRS}
- ${CASADI_INCLUDE_DIR}
+ #${CASADI_INCLUDE_DIR}
  #${OSQP_CPP_INCLUDE_DIR}
  ${catkin_INCLUDE_DIRS}
  ${kdl_ros_control_INCLUDE_DIRS}
@@ -158,7 +158,7 @@ target_link_libraries(${PROJECT_NAME}_iiwa_node
   ${catkin_LIBRARIES}
   #orocos-kdl #this was uncommented don't know why this is included here
   #kdl_parser
-  ${CASADI_LIBRARY}
+  #${CASADI_LIBRARY}
   #${OSQP_CPP_LIBRARY}
   ${KDL_PARSER_LIBRARY}
   #kdl_ros_control  
