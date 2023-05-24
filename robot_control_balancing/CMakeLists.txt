@@ -9,7 +9,7 @@ add_compile_options(-std=c++11)
 ## if COMPONENTS list like find_package(catkin REQUIRED COMPONENTS xyz)
 ## is used, also find other catkin packages
 find_package(catkin REQUIRED COMPONENTS roscpp rospy std_msgs genmsg message_generation
-custom_msg eigen_conversions kdl_ros_control kdl_parser)
+ eigen_conversions kdl_ros_control kdl_parser)
 find_package(Eigen3 REQUIRED)
 #find_package(CASADI REQUIRED)
 find_package(OsqpEigen REQUIRED)

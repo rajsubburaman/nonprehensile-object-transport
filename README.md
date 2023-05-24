@@ -21,8 +21,22 @@ The theory, implementation, simulation and experiment results are reported in th
 
 2. Eigen3 library
 
+For ROS installation please follow the instructions given at the following link `http://wiki.ros.org/noetic/Installation/Ubuntu`.
+Installing ROS noetic also installs Eigen3 as a system dependency so it is not necessary to install it separately.
+
+
 ### Install dependencies
 1. Install the OSQP solver with eigen interface, 'osqp-eigen' using the instructions given at the following link `https://github.com/robotology/osqp-eigen` 
+2. Clone and install the following ros packages
+```bash
+cd <CATKIN_WS_DIR>/src
+
+git clone https://rajesh_subburaman@bitbucket.org/rajesh_subburaman/nonprehensile-object-transp.git
+
+git clone https://github.com/ros/geometry.git
+
+git clone https://github.com/ros/kdl_parser.git
+```
 
 ### Compile
 `catkin_make --only-pkg-with-deps kdl_ros_control`
@@ -45,7 +59,7 @@ The different controller activating boolean variables can be found in the file "
 ### Trajectory Commands
 Two types of trajectory commands are considered here: Single segment and Multiple segment trajectory. For single segment, the trajectory duration is fixed in the code whereas for multiple segment the duration for each segment can be specified in the rosservice call. Each trajectory command can be given to the robot using their respective ROS services as explained below:
 
-* __Single Trajectory__ :
+* __Single Segment Trajectory__ :
 ```bash	
 rosservice call /PosCmd_Server "cmd_type: 'rel' 
 des_pos: 
@@ -59,7 +73,7 @@ move_cmd: true"
 *des_pos* - desired motion along x,y,and z axis is given.	
 *move_cmd* - 'true' sets the robot in motion to track the desired trajectory.	
 
-* __Multiple Trajectories__ : (for linear)
+* __Multiple Segments Trajectory__ : (for linear)
 ```bash	
 rosservice call /TrajCmd_Server "cmd_type: 'rel' 
 n_traj: 2
@@ -84,7 +98,7 @@ For example, the above multiple trajectory results in the following robot motion
 * Move along +X and +Y direction for 0.1m and 0.4m respectively in 1sec	
 * Move along -Z direction for 0.1m in 1 sec	
 
-* __Multiple Trajectories__ : (for arc motion)
+* __Multiple Segments Trajectory__ : (for arc motion)
 ```bash
 rosservice call /TrajCmd_Server "cmd_type: 'arc_abs' 
 n_traj: 1
@@ -97,6 +111,7 @@ arcZ_knots: [0,1.0]
 t_knots: [0,1.2]	
 move_cmd: true"
 ```
-The above command results in the following motion:
-The robot moves the end-effector in a arc of radius *r* for 1.0 rad in 1.2s. 
+
+The above command results in the following motion:	
+The robot moves the end-effector in a arc of radius *r* for 1.0 rad in 1.2s.	
 Here the radius is taken to be the distance between robot base frame and the end-effector frame.
