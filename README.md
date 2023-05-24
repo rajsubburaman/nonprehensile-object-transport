@@ -55,9 +55,9 @@ des_pos:
 move_cmd: true"
 ```
 
-*cmd_type* - can support absolute ('abs') or relative ('rel') commands.
-*des_pos* - desired motion along x,y,and z axis is given.
-*move_cmd* - 'true' sets the robot in motion to track the desired trajectory.
+*cmd_type* - can support absolute ('abs') or relative ('rel') commands.	
+*des_pos* - desired motion along x,y,and z axis is given.	
+*move_cmd* - 'true' sets the robot in motion to track the desired trajectory.	
 
 * __Multiple Trajectories__ : (for linear)
 ```bash	
@@ -73,15 +73,16 @@ t_knots: [0,1,2]
 move_cmd: true"
 ```
 		
-*cmd_type* - only relative 'rel' motion commands are supported.
-*n_traj* - number of trajectories.
-*x_knots*, *y_knots*, *z_knots* - vector of x, y, and z values representing via points or knots.
-*arcX_knots*, *arcY_knots*, *arcZ_knots* - vector of x, y, and z values representing via points or knots for arc motion.
-*t_knots* - vector of time values representing the time taken for each trajectory.
+*cmd_type* - only relative 'rel' motion commands are supported. 
+*n_traj* - number of trajectories.	
+*x_knots*, *y_knots*, *z_knots* - vector of x, y, and z values representing via points or knots.	
+*arcX_knots*, *arcY_knots*, *arcZ_knots* - vector of x, y, and z values representing via points or knots for arc motion.	
+*t_knots* - vector of time values representing the time taken for each trajectory.	
 
 For example, the above multiple trajectory results in the following robot motion:
-* Move along +X and +Y direction for 0.1m and 0.4m respectively in 1sec.
-* Move along -Z direction for 0.1m in 1 sec.
+
+* Move along +X and +Y direction for 0.1m and 0.4m respectively in 1sec	
+* Move along -Z direction for 0.1m in 1 sec	
 
 * __Multiple Trajectories__ : (for arc motion)
 ```bash
