@@ -45,57 +45,57 @@ The different controller activating boolean variables can be found in the file "
 ### Trajectory Commands
 Two types of trajectory commands are considered here: Single segment and Multiple segment trajectory. For single segment, the trajectory duration is fixed in the code whereas for multiple segment the duration for each segment can be specified in the rosservice call. Each trajectory command can be given to the robot using their respective ROS services as explained below:
 
-1. Single Trajectory
-	`	
-		rosservice call /PosCmd_Server "cmd_type: 'rel' 
-		des_pos: 
-		- 0	
-		- 0
-		- 0
-		move_cmd: true"
-	`
+* __Single Trajectory__ :
+```bash	
+rosservice call /PosCmd_Server "cmd_type: 'rel' 
+des_pos: 
+- 0	
+- 0
+- 0
+move_cmd: true"
+```
 
-cmd_type: can support absolute or relative commands
-des_pos: desired motion along x,y,and z axis is given
-move_cmd: 'true' sets the robot in motion to track the desired trajectory
+*cmd_type* - can support absolute ('abs') or relative ('rel') commands.
+*des_pos* - desired motion along x,y,and z axis is given.
+*move_cmd* - 'true' sets the robot in motion to track the desired trajectory.
 
-2. Multiple Trajectories (for linear)
-	`	
-		rosservice call /TrajCmd_Server "cmd_type: 'rel' 
-		n_traj: 2
-		x_knots: [0,0.1,0] 
-		y_knots: [0,0.4,0] 
-		z_knots: [0,0,-0.1] 
-		arcX_knots: [0]
-		arcY_knots: [0]
-		arcZ_knots: [0]
-		t_knots: [0,1,2]	
-		move_cmd: true"`
-cmd_type - only relative 'rel' motion commands are supported
-n_traj - number of trajectories
-x_knots - vector of x values representing via points or knots
-y_knots - vector of y values representing via points or knots
-z_knots - vector of z values representing via points or knots
-arcX_knots - vector of x values representing via points or knots for arc motion
-arcY_knots - vector of y values representing via points or knots for arc motion
-arcZ_knots - vector of z values representing via points or knots for arc motion
-t_knots - vector of time values representing the time taken for each trajectory.
+* __Multiple Trajectories__ : (for linear)
+```bash	
+rosservice call /TrajCmd_Server "cmd_type: 'rel' 
+n_traj: 2
+x_knots: [0,0.1,0] 
+y_knots: [0,0.4,0] 
+z_knots: [0,0,-0.1] 
+arcX_knots: [0]
+arcY_knots: [0]
+arcZ_knots: [0]
+t_knots: [0,1,2]	
+move_cmd: true"
+```
+		
+*cmd_type* - only relative 'rel' motion commands are supported.
+*n_traj* - number of trajectories.
+*x_knots*, *y_knots*, *z_knots* - vector of x, y, and z values representing via points or knots.
+*arcX_knots*, *arcY_knots*, *arcZ_knots* - vector of x, y, and z values representing via points or knots for arc motion.
+*t_knots* - vector of time values representing the time taken for each trajectory.
 
 For example, the above multiple trajectory results in the following robot motion:
-(i). Move along +X and +Y direction for 0.1m and 0.4m respectively in 1sec.
-(ii). Move along -Z direction for 0.1m in 1 sec.
+* Move along +X and +Y direction for 0.1m and 0.4m respectively in 1sec.
+* Move along -Z direction for 0.1m in 1 sec.
 
-3. Multiple Trajectories (for arc motion)
-	`
-		rosservice call /TrajCmd_Server "cmd_type: 'arc_abs' 
-		n_traj: 1
-		x_knots: [0] 
-		y_knots: [0] 
-		z_knots: [0] 
-		arcX_knots: [0,0]
-		arcY_knots: [0,0]
-		arcZ_knots: [0,1.0]
-		t_knots: [0,1.2]	
-		move_cmd: true"`
+* __Multiple Trajectories__ : (for arc motion)
+```bash
+rosservice call /TrajCmd_Server "cmd_type: 'arc_abs' 
+n_traj: 1
+x_knots: [0] 
+y_knots: [0] 
+z_knots: [0] 
+arcX_knots: [0,0]
+arcY_knots: [0,0]
+arcZ_knots: [0,1.0]
+t_knots: [0,1.2]	
+move_cmd: true"
+```
 The above command results in the following motion:
-The robot moves the end-effector in a arc of radius r for 1.0 rad in 1.2s. Here the radius is taken to be the distance between robot base frame and the end-effector frame.
+The robot moves the end-effector in a arc of radius *r* for 1.0 rad in 1.2s. 
+Here the radius is taken to be the distance between robot base frame and the end-effector frame.
