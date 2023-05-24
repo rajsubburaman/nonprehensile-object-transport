@@ -1,0 +1,10 @@
+# Executables
+*.exe
+*.out
+*.app
+
+# Kdevelop
+*.kdev4
+
+# catkin
+CMakeCache.txt
