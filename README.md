@@ -29,7 +29,7 @@ Installing ROS noetic also installs Eigen3 as a system dependency so it is not n
 1. Install the OSQP solver with eigen interface, 'osqp-eigen' using the instructions given at the following link `https://github.com/robotology/osqp-eigen` 
 2. Clone and install the following ros packages
 ```bash
-cd <CATKIN_WS_DIR>/src
+cd ~/catkin_ws/src
 
 git clone https://rajesh_subburaman@bitbucket.org/rajesh_subburaman/nonprehensile-object-transp.git
 
@@ -50,11 +50,11 @@ git clone https://github.com/ros/kdl_parser.git
 
 ### Activating Different Controllers:
 
-1. Inverse Dynamics (ID): Set USE_ID_CTRL to 1
-2. Operational Space Control (OSC): Set USE_OSC_CTRL to 1
-3. Nonprehensile Object Transportation Controller (NoT): Set USE_OSC_CTRL and USE_OSC_QP to 1
+1. Inverse Dynamics (ID): Set `USE_ID_CTRL` to 1
+2. Operational Space Control (OSC): Set `USE_OSC_CTRL` to 1
+3. Nonprehensile Object Transportation Controller (NoT): Set `USE_OSC_CTRL` and `USE_OSC_QP` to 1
 
-The different controller activating boolean variables can be found in the file "src/robot_control_balancing_iiwa_node.cpp"
+The boolean variables to activate the different controllers can be found in the file `src/robot_control_balancing_iiwa_node.cpp`
 
 ### Trajectory Commands
 Two types of trajectory commands are considered here: Single segment and Multiple segment trajectory. For single segment, the trajectory duration is fixed in the code whereas for multiple segment the duration for each segment can be specified in the rosservice call. Each trajectory command can be given to the robot using their respective ROS services as explained below:
