@@ -1,4 +1,20 @@
 # Nonprehensile object transportation (QP-based)
+The theory, implementation, simulation and experiment results are reported in the paper:
+
+*R. Subburaman, M. Selvaggio, and F. Ruggiero, "A Non-prehensile Object Transportation Framework with Adaptive Tilting based on Quadratic Programming", IEEE Robotics and Automation Letters (RA-L), 2023.
+
+[![Nonprehensile Object Transportation - QP](video_figure.png)](https://youtu.be/8Dx2ojQMGDU)
+
+### Citing
+```
+@article{subburaman2023non,
+  title={A Non-Prehensile Object Transportation Framework With Adaptive Tilting Based on Quadratic Programming},
+  author={Subburaman, Rajesh and Selvaggio, Mario and Ruggiero, Fabio},
+  journal={IEEE Robotics and Automation Letters},
+  year={2023},
+  publisher={IEEE}
+}
+```
 
 ### Prerequisites
 1. Ubuntu 20.04 with ROS Noetic
@@ -18,8 +34,16 @@
 
 `rosrun robot_control_balancing robot_control_balancing_iiwa_node > output1.txt`
 
+### Activating Different Controllers:
+
+1. Inverse Dynamics (ID): Set USE_ID_CTRL to 1
+2. Operational Space Control (OSC): Set USE_OSC_CTRL to 1
+3. Nonprehensile Object Transportation Controller (NoT): Set USE_OSC_CTRL and USE_OSC_QP to 1
+
+The different controller activating boolean variables can be found in the file "src/robot_control_balancing_iiwa_node.cpp"
+
 ### Trajectory Commands
-Two types of trajectory commands are considered here: Single trajectory and Multiple trajectory. Each trajectory command can be given to the robot using their respective ROS services as explained below:
+Two types of trajectory commands are considered here: Single segment and Multiple segment trajectory. For single segment, the trajectory duration is fixed in the code whereas for multiple segment the duration for each segment can be specified in the rosservice call. Each trajectory command can be given to the robot using their respective ROS services as explained below:
 
 1. Single Trajectory
 	rosservice call /PosCmd_Server "cmd_type: 'rel' 
@@ -33,7 +57,7 @@ cmd_type: can support absolute or relative commands
 des_pos: desired motion along x,y,and z axis is given
 move_cmd: 'true' sets the robot in motion to track the desired trajectory
 
-2. Multiple Trajectories
+2. Multiple Trajectories (for linear)
 	rosservice call /TrajCmd_Server "cmd_type: 'rel' 
 	n_traj: 2
 	x_knots: [0,0.1,0] 
@@ -55,6 +79,19 @@ arcZ_knots - vector of z values representing via points or knots for arc motion
 t_knots - vector of time values representing the time taken for each trajectory.
 
 For example, the above multiple trajectory results in the following robot motion:
-1. Move along +X and +Y direction for 0.1m and 0.4m respectively in 1sec.
-2. Move along -Z direction for 0.1m in 1 sec.
+(i). Move along +X and +Y direction for 0.1m and 0.4m respectively in 1sec.
+(ii). Move along -Z direction for 0.1m in 1 sec.
 
+3. Multiple Trajectories (for arc motion)
+	rosservice call /TrajCmd_Server "cmd_type: 'arc_abs' 
+	n_traj: 1
+	x_knots: [0] 
+	y_knots: [0] 
+	z_knots: [0] 
+	arcX_knots: [0,0]
+	arcY_knots: [0,0]
+	arcZ_knots: [0,1.0]
+	t_knots: [0,1.2]	
+	move_cmd: true"
+The above command results in the following motion:
+The robot moves the end-effector in a arc of radius r for 1.0 rad in 1.2s. Here the radius is taken to be the distance between robot base frame and the end-effector frame.

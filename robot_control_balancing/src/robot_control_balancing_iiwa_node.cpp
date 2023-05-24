@@ -22,7 +22,7 @@
 
 #include <robot_control_balancing_mod.h>
 
-#define USE_OSC_CTRL 1
+#define USE_OSC_CTRL 1 
 #define USE_OSC_QP 1
 #define USE_ID_CTRL 0
 #define DEBUG 0
@@ -30,6 +30,13 @@
 #define ADAPTIVE_TILT 1
 #define ROB_TYPE "lbr7"
 
+/**
+ * Activating different controllers:
+ * 1) Inverse Dynamics (ID): Set USE_ID_CTRL to 1
+ * 2) Operational Space Control (OSC): Set USE_OSC_CTRL to 1
+ * 3) Nonprehensile Object Transportation Controller (NoT): Set USE_OSC_CTRL and USE_OSC_QP to 1  
+ * 
+ */
 
 robot_control_balancing_mod *robotCtrlBalMod = NULL;
 
